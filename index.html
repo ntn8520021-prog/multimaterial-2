@@ -1,0 +1,4544 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Xưởng Điêu Khắc &amp; Vật Lý Đa Vật Liệu VR</title>
+<style>
+  :root {
+    --bg-glass: rgba(20, 22, 27, 0.72);
+    --bg-glass-hover: rgba(38, 42, 52, 0.86);
+    --border-glass: rgba(255, 245, 232, 0.16);
+    --accent-warm: #e58a54;
+    --accent-cyan: #38c6e8;
+    --accent-gold: #f0c27b;
+    --text-main: #f6f2ec;
+    --text-dim: rgba(246, 242, 236, 0.65);
+    --shadow-soft: 0 12px 36px rgba(0, 0, 0, 0.36);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1b1917;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    color: var(--text-main);
+  }
+  #glCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: crosshair;
+  }
+
+  /* Glassmorphic HUD */
+  .glass {
+    background: var(--bg-glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-soft);
+  }
+
+  /* Top Header */
+  #topBar {
+    position: fixed; top: 12px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none; z-index: 25; gap: 10px; flex-wrap: nowrap;
+  }
+  .brand-pill {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px; border-radius: 14px; min-width: 0; flex-shrink: 1;
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 35%, #ffd4a3, #c9643b);
+    box-shadow: 0 0 12px rgba(229, 138, 84, 0.75);
+  }
+  .brand-title { font-size: 13px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-sub { font-size: 10.5px; color: var(--text-dim); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .top-right {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .stats-pill {
+    padding: 7px 11px; border-radius: 12px;
+    font-size: 11px; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; gap: 9px; color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .stats-pill strong { color: var(--text-main); font-weight: 600; }
+
+  #enterVrBtn {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    padding: 9px 15px; border-radius: 13px; border: 1px solid rgba(255, 224, 186, 0.48);
+    background: linear-gradient(135deg, rgba(229, 138, 84, 0.94), rgba(182, 84, 52, 0.94));
+    color: #fffaf4; font-size: 12px; font-weight: 700; letter-spacing: 0.6px;
+    cursor: pointer; box-shadow: 0 8px 24px rgba(214, 106, 58, 0.42);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  }
+  #enterVrBtn:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 12px 30px rgba(214, 106, 58, 0.56); }
+  #enterVrBtn:active { transform: translateY(1px); }
+  #enterVrBtn.vr-unsupported {
+    background: linear-gradient(135deg, rgba(216, 126, 74, 0.88), rgba(164, 76, 48, 0.90));
+    border-color: rgba(255, 224, 186, 0.38); box-shadow: var(--shadow-soft);
+  }
+  .vr-icon { width: 18px; height: 13px; fill: currentColor; flex-shrink: 0; }
+
+  /* Left Studio Dock */
+  #studioDock {
+    position: fixed; top: 68px; left: 12px; bottom: 12px; width: 244px;
+    border-radius: 16px; padding: 12px;
+    display: flex; flex-direction: column; gap: 11px;
+    overflow-y: auto; z-index: 20;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.2) transparent;
+  }
+  .section-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1.1px; color: var(--text-dim); margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 8px 10px; border-radius: 10px;
+    border: 1px solid rgba(255, 245, 232, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-main); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.14s ease;
+    position: relative;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 245, 232, 0.25); }
+  .btn:active { transform: scale(0.97); }
+  .btn.active {
+    background: rgba(229, 138, 84, 0.24);
+    border-color: rgba(242, 165, 114, 0.85);
+    box-shadow: inset 0 0 0 1px rgba(242, 165, 114, 0.3), 0 4px 14px rgba(229, 138, 84, 0.2);
+  }
+  .btn.active-water {
+    background: rgba(56, 198, 232, 0.22);
+    border-color: rgba(98, 219, 248, 0.9);
+    box-shadow: inset 0 0 0 1px rgba(98, 219, 248, 0.3), 0 4px 14px rgba(56, 198, 232, 0.22);
+  }
+  .btn.active-green {
+    background: rgba(74, 210, 146, 0.2);
+    border-color: rgba(98, 232, 168, 0.8);
+  }
+  .btn.active-amber {
+    background: rgba(240, 194, 123, 0.22);
+    border-color: rgba(248, 206, 136, 0.85);
+  }
+  .btn.danger:hover {
+    background: rgba(220, 68, 68, 0.28);
+    border-color: rgba(245, 112, 112, 0.65);
+  }
+  .btn-small { padding: 6px 8px; font-size: 11px; }
+
+  .swatch {
+    width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.45);
+  }
+  .sw-terra { background: radial-gradient(circle at 30% 30%, #dc7b54, #933e22); }
+  .sw-grey  { background: radial-gradient(circle at 30% 30%, #b5afa6, #6d6861); }
+  .sw-stone { background: radial-gradient(circle at 30% 30%, #999ea4, #4c5056); }
+  .sw-iron  { background: radial-gradient(circle at 30% 30%, #e4eaf2, #525964); }
+  .sw-water { background: radial-gradient(circle at 30% 30%, #8ef0ff, #157ba0); }
+
+  .clay-sub {
+    display: flex; align-items: center; gap: 6px; margin-top: 6px;
+    padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,0.035);
+    font-size: 11px; color: var(--text-dim);
+  }
+  .clay-chip {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 4px 6px; border-radius: 6px; cursor: pointer;
+    border: 1px solid transparent; transition: all 0.14s ease; font-size: 11px; color: var(--text-main);
+  }
+  .clay-chip.selected { background: rgba(255,255,255,0.12); border-color: rgba(255,240,224,0.35); }
+
+  .slider-wrap { display: flex; flex-direction: column; gap: 5px; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent-warm); cursor: pointer; height: 5px;
+  }
+
+  /* Bottom Hints & Toast */
+  #hintsBar {
+    position: fixed; bottom: 14px; right: 14px;
+    padding: 9px 14px; border-radius: 12px;
+    font-size: 11.5px; color: var(--text-dim);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    max-width: calc(100vw - 300px); z-index: 20;
+  }
+  .kbd {
+    display: inline-block; padding: 1px 5px; border-radius: 4px;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
+    color: var(--text-main); font-size: 10.5px; font-weight: 600; margin-right: 3px;
+  }
+  #toast {
+    position: fixed; top: 68px; left: calc(50% + 110px); transform: translateX(-50%) translateY(-8px);
+    padding: 9px 16px; border-radius: 12px; font-size: 12px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease;
+    z-index: 35; text-align: center; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 1080px) {
+    .brand-sub { display: none; }
+    .brand-pill { padding: 8px 12px; }
+  }
+  @media (max-width: 760px) {
+    #studioDock { width: 210px; top: 64px; padding: 10px; }
+    #hintsBar { display: none; }
+    .stats-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="glCanvas"></canvas>
+
+<!-- Thanh tiêu đề trên cùng -->
+<div id="topBar">
+  <div class="brand-pill glass">
+    <div class="brand-dot"></div>
+    <div>
+      <div class="brand-title">Xưởng Điêu Khắc &amp; Vật Lý Đa Vật Liệu VR</div>
+      <div class="brand-sub">WebGL2 SDF &bull; Marching Cubes Tăng Tiến &bull; Quest 3 / 3S WebXR</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <div class="stats-pill glass">
+      <span>FPS <strong id="statFps">--</strong></span>
+      <span>Khối lưới <strong id="statChunks">0</strong></span>
+      <span>Nước <strong id="statWater">0</strong></span>
+    </div>
+    <button id="audioBtn" class="btn glass" title="Bật / Tắt âm thanh mô phỏng" style="padding:8px 12px; background:var(--bg-glass);">Âm thanh: BẬT</button>
+    <button id="enterVrBtn" title="Mở chế độ Thực tế ảo trên Meta Quest 3 / 3S">
+      <svg class="vr-icon" viewBox="0 0 24 16"><path d="M2 3C.9 3 0 3.9 0 5v6c0 1.1.9 2 2 2h5.2c.8 0 1.5-.5 1.8-1.2l1.2-2.6c.4-.8 1.4-.8 1.8 0l1.2 2.6c.3.7 1 1.2 1.8 1.2H22c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2H2zm4.5 7.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm11 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
+      <span id="vrBtnLabel">VÀO XƯỞNG VR</span>
+    </button>
+  </div>
+</div>
+
+<!-- Bảng công cụ bên trái -->
+<div id="studioDock" class="glass">
+  <div>
+    <div class="section-label"><span>Vật liệu</span><span>Phím 1–4</span></div>
+    <div class="grid-2">
+      <button class="btn active" id="matClay" data-mat="1"><span class="swatch sw-terra" id="claySwatchIcon"></span>Đất sét</button>
+      <button class="btn" id="matStone" data-mat="3"><span class="swatch sw-stone"></span>Đá</button>
+      <button class="btn" id="matIron" data-mat="4"><span class="swatch sw-iron"></span>Sắt</button>
+      <button class="btn" id="matWater" data-mat="5"><span class="swatch sw-water"></span>Nước</button>
+    </div>
+    <div class="clay-sub">
+      <span>Loại đất:</span>
+      <div class="clay-chip selected" id="clayTerraBtn"><span class="swatch sw-terra" style="width:9px;height:9px;"></span>Đất nung</div>
+      <div class="clay-chip" id="clayGreyBtn"><span class="swatch sw-grey" style="width:9px;height:9px;"></span>Xám</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label"><span>Chế độ điêu khắc</span><span>Phím 5–8</span></div>
+    <div class="grid-2">
+      <button class="btn active" id="modeAdd" data-mode="0">Thêm / Rót</button>
+      <button class="btn" id="modeMold" data-mode="1">Nặn / Đẩy</button>
+      <button class="btn" id="modeCarve" data-mode="2">Đục / Cắt</button>
+      <button class="btn" id="modeSmooth" data-mode="3">Làm mịn</button>
+    </div>
+  </div>
+
+  <div class="slider-wrap">
+    <div class="section-label"><span>Bán kính cọ</span><strong id="brushSizeVal">8.5 cm</strong></div>
+    <input type="range" id="brushSlider" min="3.5" max="18" step="0.5" value="8.5" />
+  </div>
+
+  <div>
+    <div class="section-label"><span>Tạo nhanh</span><span>Khối mẫu</span></div>
+    <div class="grid-3">
+      <button class="btn btn-small" id="spawnClaySphere">Cầu Đất</button>
+      <button class="btn btn-small" id="spawnStoneBlock">Khối Đá</button>
+      <button class="btn btn-small" id="spawnIronRing">Vòng Sắt</button>
+    </div>
+    <div style="margin-top:6px;">
+      <button class="btn btn-small" id="spawnArtisanDemo" style="width:100%;">Đặt lại Cảnh Mẫu Bát Gốm</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label"><span>Kích thước bàn</span><strong id="benchSizeVal">1.2 m</strong></div>
+    <div class="grid-3">
+      <button class="btn btn-small" id="benchSmall">Nhỏ 0.8m</button>
+      <button class="btn btn-small active" id="benchMed">Vừa 1.2m</button>
+      <button class="btn btn-small" id="benchLarge">Lớn 1.6m</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label"><span>Bàn xoay gốm (Tiện)</span><span>Phím T</span></div>
+    <div class="grid-2">
+      <button class="btn" id="turntableBtn">Bàn xoay: TẮT</button>
+      <button class="btn btn-small" id="turntableSpeedBtn">Tốc độ: Chậm</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label"><span>Vật lý &amp; Bàn làm việc</span><span>Kết dính: BẬT</span></div>
+    <div class="grid-2">
+      <button class="btn active-green" id="gravityBtn">Trọng lực: BẬT</button>
+      <button class="btn" id="freezeBtn">Đóng băng: TẮT</button>
+      <button class="btn btn-small" id="drainWaterBtn">Xả nước</button>
+      <button class="btn btn-small danger" id="clearBenchBtn">Dọn bàn</button>
+    </div>
+  </div>
+
+  <div style="margin-top:auto; padding-top:6px; border-top:1px solid rgba(255,245,232,0.1); font-size:10.5px; color:var(--text-dim); line-height:1.45;">
+    <strong style="color:var(--text-main);">Điều khiển nâng cao:</strong><br/>
+    &bull; <b>Alt+Kéo Trái</b> (hoặc <b>Grip VR</b>): Nhấc &amp; di chuyển khối (lơ lửng khi tắt Trọng lực).<br/>
+    &bull; <b>W A S D</b> (hoặc <b>Cần trái VR</b>): Di chuyển quanh xưởng.<br/>
+    &bull; <b>Bàn xoay</b>: Giữ nguyên cọ để tiện gốm/sắt đối xứng.
+  </div>
+</div>
+
+<!-- Thanh phím tắt phía dưới -->
+<div id="hintsBar" class="glass">
+  <span><span class="kbd">Kéo Trái</span>Điêu khắc</span>
+  <span><span class="kbd">Alt+Kéo Trái</span>Nhấc khối</span>
+  <span><span class="kbd">Kéo Phải</span>Xoay góc nhìn</span>
+  <span><span class="kbd">WASD</span>Di chuyển</span>
+  <span><span class="kbd">Cuộn</span>Cỡ cọ / Xoay khối</span>
+  <span><span class="kbd">T</span>Bàn xoay</span>
+  <span><span class="kbd">G</span>Trọng lực</span>
+  <span><span class="kbd">Space</span>Đóng băng</span>
+  <span><span class="kbd">1-4</span>Vật liệu</span>
+</div>
+
+<div id="toast" class="glass"></div>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================================
+// 1. ZERO-GC 3D MATH MODULE (Vec3, Mat4, Quat)
+// ============================================================================
+const Mat4 = {
+  create() {
+    const m = new Float32Array(16);
+    m[0] = m[5] = m[10] = m[15] = 1;
+    return m;
+  },
+  identity(out) {
+    out.fill(0); out[0] = out[5] = out[10] = out[15] = 1; return out;
+  },
+  copy(out, a) { out.set(a); return out; },
+  multiply(out, a, b) {
+    const a00=a[0],a01=a[1],a02=a[2],a03=a[3],
+          a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+          a20=a[8],a21=a[9],a22=a[10],a23=a[11],
+          a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+    let b0=b[0],b1=b[1],b2=b[2],b3=b[3];
+    out[0]=b0*a00+b1*a10+b2*a20+b3*a30; out[1]=b0*a01+b1*a11+b2*a21+b3*a31;
+    out[2]=b0*a02+b1*a12+b2*a22+b3*a32; out[3]=b0*a03+b1*a13+b2*a23+b3*a33;
+    b0=b[4];b1=b[5];b2=b[6];b3=b[7];
+    out[4]=b0*a00+b1*a10+b2*a20+b3*a30; out[5]=b0*a01+b1*a11+b2*a21+b3*a31;
+    out[6]=b0*a02+b1*a12+b2*a22+b3*a32; out[7]=b0*a03+b1*a13+b2*a23+b3*a33;
+    b0=b[8];b1=b[9];b2=b[10];b3=b[11];
+    out[8]=b0*a00+b1*a10+b2*a20+b3*a30; out[9]=b0*a01+b1*a11+b2*a21+b3*a31;
+    out[10]=b0*a02+b1*a12+b2*a22+b3*a32; out[11]=b0*a03+b1*a13+b2*a23+b3*a33;
+    b0=b[12];b1=b[13];b2=b[14];b3=b[15];
+    out[12]=b0*a00+b1*a10+b2*a20+b3*a30; out[13]=b0*a01+b1*a11+b2*a21+b3*a31;
+    out[14]=b0*a02+b1*a12+b2*a22+b3*a32; out[15]=b0*a03+b1*a13+b2*a23+b3*a33;
+    return out;
+  },
+  perspective(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy * 0.5);
+    out.fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) / (near - far);
+    out[11] = -1;
+    out[14] = (2 * far * near) / (near - far);
+    return out;
+  },
+  lookAt(out, eye, center, up) {
+    let zx = eye[0]-center[0], zy = eye[1]-center[1], zz = eye[2]-center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    out[0]=xx; out[1]=yx; out[2]=zx; out[3]=0;
+    out[4]=xy; out[5]=yy; out[6]=zy; out[7]=0;
+    out[8]=xz; out[9]=yz; out[10]=zz; out[11]=0;
+    out[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+    out[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+    out[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+    out[15]=1;
+    return out;
+  },
+  fromTranslationRotationScale(out, t, q, s) {
+    const x=q[0], y=q[1], z=q[2], w=q[3];
+    const x2=x+x, y2=y+y, z2=z+z;
+    const xx=x*x2, xy=x*y2, xz=x*z2, yy=y*y2, yz=y*z2, zz=z*z2;
+    const wx=w*x2, wy=w*y2, wz=w*z2;
+    const sx=s[0], sy=s[1], sz=s[2];
+    out[0]=(1-(yy+zz))*sx; out[1]=(xy+wz)*sx; out[2]=(xz-wy)*sx; out[3]=0;
+    out[4]=(xy-wz)*sy; out[5]=(1-(xx+zz))*sy; out[6]=(yz+wx)*sy; out[7]=0;
+    out[8]=(xz+wy)*sz; out[9]=(yz-wx)*sz; out[10]=(1-(xx+yy))*sz; out[11]=0;
+    out[12]=t[0]; out[13]=t[1]; out[14]=t[2]; out[15]=1;
+    return out;
+  },
+  fromYRotation(out, rad) {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    out.fill(0);
+    out[0]=c; out[2]=-s; out[5]=1; out[8]=s; out[10]=c; out[15]=1;
+    return out;
+  },
+  invert(out, a) {
+    const a00=a[0],a01=a[1],a02=a[2],a03=a[3],
+          a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+          a20=a[8],a21=a[9],a22=a[10],a23=a[11],
+          a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+    const b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10,
+          b03=a01*a12-a02*a11, b04=a01*a13-a03*a11, b05=a02*a13-a03*a12,
+          b06=a20*a31-a21*a30, b07=a20*a32-a22*a30, b08=a20*a33-a23*a30,
+          b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+    let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+    if (!det) return null;
+    det = 1.0 / det;
+    out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+    out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+    out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+    out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+    out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+    out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+    out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+    out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+    return out;
+  },
+  transformPoint(out, m, x, y, z) {
+    const w = m[3]*x + m[7]*y + m[11]*z + m[15] || 1;
+    out[0] = (m[0]*x + m[4]*y + m[8]*z + m[12]) / w;
+    out[1] = (m[1]*x + m[5]*y + m[9]*z + m[13]) / w;
+    out[2] = (m[2]*x + m[6]*y + m[10]*z + m[14]) / w;
+    return out;
+  },
+  transformDir(out, m, x, y, z) {
+    out[0] = m[0]*x + m[4]*y + m[8]*z;
+    out[1] = m[1]*x + m[5]*y + m[9]*z;
+    out[2] = m[2]*x + m[6]*y + m[10]*z;
+    return out;
+  }
+};
+
+// ============================================================================
+// 2. PROCEDURAL WEB AUDIO FOLEY SYNTHESIZER (ZERO EXTERNAL ASSETS)
+// ============================================================================
+class ProceduralFoleyAudio {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.master = null;
+    this.noiseBuf = null;
+    this.waterGain = null;
+    this.waterFilter = null;
+    this.clayGain = null;
+    this.clayFilter = null;
+    this.stoneGain = null;
+    this.stoneFilter = null;
+    this.lastImpactTime = 0;
+    this.lastDropletTime = 0;
+    this.lastIronTime = 0;
+    this.targetClay = 0;
+    this.targetClayWet = 0;
+    this.targetStone = 0;
+    this.targetWater = 0;
+  }
+
+  unlock() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    this.ctx = ctx;
+
+    this.master = ctx.createGain();
+    this.master.gain.value = this.enabled ? 0.55 : 0.0;
+    this.master.connect(ctx.destination);
+
+    // 2-second pink/white blended noise buffer
+    const len = ctx.sampleRate * 2;
+    this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = this.noiseBuf.getChannelData(0);
+    let b0=0, b1=0, b2=0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + w * 0.029;
+      b1 = 0.985 * b1 + w * 0.032;
+      b2 = 0.950 * b2 + w * 0.048;
+      data[i] = (b0 + b1 + b2 + w * 0.18) * 1.4;
+    }
+
+    // Continuous Water Stream Bed
+    const wSrc = ctx.createBufferSource();
+    wSrc.buffer = this.noiseBuf; wSrc.loop = true;
+    this.waterFilter = ctx.createBiquadFilter();
+    this.waterFilter.type = 'bandpass';
+    this.waterFilter.frequency.value = 950;
+    this.waterFilter.Q.value = 1.6;
+    this.waterGain = ctx.createGain();
+    this.waterGain.gain.value = 0.0;
+    wSrc.connect(this.waterFilter);
+    this.waterFilter.connect(this.waterGain);
+    this.waterGain.connect(this.master);
+    wSrc.start();
+
+    // Continuous Clay Squish Bed
+    const cSrc = ctx.createBufferSource();
+    cSrc.buffer = this.noiseBuf; cSrc.loop = true;
+    this.clayFilter = ctx.createBiquadFilter();
+    this.clayFilter.type = 'lowpass';
+    this.clayFilter.frequency.value = 340;
+    this.clayFilter.Q.value = 5.2;
+    this.clayGain = ctx.createGain();
+    this.clayGain.gain.value = 0.0;
+    cSrc.connect(this.clayFilter);
+    this.clayFilter.connect(this.clayGain);
+    this.clayGain.connect(this.master);
+    cSrc.start();
+
+    // Continuous Stone Chisel / Mineral Scrape Bed
+    const sSrc = ctx.createBufferSource();
+    sSrc.buffer = this.noiseBuf; sSrc.loop = true;
+    this.stoneFilter = ctx.createBiquadFilter();
+    this.stoneFilter.type = 'bandpass';
+    this.stoneFilter.frequency.value = 2100;
+    this.stoneFilter.Q.value = 2.4;
+    this.stoneGain = ctx.createGain();
+    this.stoneGain.gain.value = 0.0;
+    sSrc.connect(this.stoneFilter);
+    this.stoneFilter.connect(this.stoneGain);
+    this.stoneGain.connect(this.master);
+    sSrc.start();
+
+    // Gentle Pottery Wheel / Lathe Turntable Hum
+    this.wheelOsc = ctx.createOscillator();
+    this.wheelOsc.type = 'sine';
+    this.wheelOsc.frequency.value = 68;
+    this.wheelGain = ctx.createGain();
+    this.wheelGain.gain.value = 0.0;
+    this.wheelOsc.connect(this.wheelGain);
+    this.wheelGain.connect(this.master);
+    this.wheelOsc.start();
+  }
+
+  setWheelSpin(active, fast) {
+    if (!this.ctx || !this.wheelGain || !this.wheelOsc) return;
+    const t = this.ctx.currentTime;
+    this.wheelOsc.frequency.setTargetAtTime(fast ? 112 : 68, t, 0.12);
+    this.wheelGain.gain.setTargetAtTime(active ? (fast ? 0.048 : 0.030) : 0.0, t, 0.12);
+  }
+
+  setEnabled(flag) {
+    this.enabled = flag;
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(flag ? 0.55 : 0.0, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  feedSculpt(matId, speed, wetness) {
+    if (!this.ctx || !this.enabled) return;
+    const sp = Math.min(1.0, speed * 5.0 + 0.28);
+    if (matId === 1 || matId === 2) {
+      this.targetClay = Math.max(this.targetClay, sp * 0.36);
+      this.targetClayWet = wetness;
+    } else if (matId === 3) {
+      this.targetStone = Math.max(this.targetStone, sp * 0.28);
+    } else if (matId === 4) {
+      const now = this.ctx.currentTime;
+      if (now - this.lastIronTime > 0.14) {
+        this.lastIronTime = now;
+        this.playIronClank(0.18 + sp * 0.18, 520 + Math.random() * 240);
+      }
+    } else if (matId === 5) {
+      this.targetWater = Math.max(this.targetWater, 0.32);
+    }
+  }
+
+  feedWaterFlow(flowEnergy) {
+    const level = Math.min(1.0, Math.sqrt(flowEnergy * 0.0045));
+    this.targetWater = Math.max(this.targetWater, level * 0.42);
+    if (this.ctx && this.enabled && level > 0.12) {
+      const now = this.ctx.currentTime;
+      const interval = Math.max(0.055, 0.30 - level * 0.22);
+      if (now - this.lastDropletTime > interval) {
+        this.lastDropletTime = now;
+        this.playWaterDroplet(level * 0.14);
+      }
+    }
+  }
+
+  playWaterDroplet(vol) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const f0 = 780 + Math.random() * 1150;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.45 + Math.random() * 0.4), t + 0.055);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(Math.min(0.16, vol), t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.075);
+  }
+
+  playIronClank(intensity = 0.35, baseFreq = 420) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    const ratios = [1.0, 2.756, 5.404, 8.93];
+    const decays = [0.42, 0.28, 0.16, 0.10];
+    ratios.forEach((r, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(baseFreq * r, t);
+      const amp = (intensity * 0.22) / (i + 1);
+      g.gain.setValueAtTime(amp, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decays[i]);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + decays[i] + 0.02);
+    });
+  }
+
+  playImpact(matId, strength = 0.6) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    if (t - this.lastImpactTime < 0.07) return;
+    this.lastImpactTime = t;
+    const s = Math.min(1.0, Math.max(0.15, strength));
+
+    if (matId === 4) {
+      this.playIronClank(s * 0.75, 360 + Math.random() * 140);
+      return;
+    }
+
+    // Sub-bass thud for Stone or Clay
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    const fStart = matId === 3 ? 135 : 95;
+    const fEnd = matId === 3 ? 42 : 34;
+    osc.frequency.setValueAtTime(fStart, t);
+    osc.frequency.exponentialRampToValueAtTime(fEnd, t + 0.13);
+    g.gain.setValueAtTime(s * 0.42, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.18);
+
+    // Filtered texture burst
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = matId === 3 ? 'bandpass' : 'lowpass';
+    flt.frequency.value = matId === 3 ? 1450 : 380;
+    flt.Q.value = matId === 3 ? 1.5 : 3.2;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(s * 0.28, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    src.connect(flt); flt.connect(ng); ng.connect(this.master);
+    src.start(t, Math.random() * 1.2, 0.14);
+  }
+
+  playUiTap(pitch = 680) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(pitch * 0.65, t + 0.035);
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.045);
+  }
+
+  update(dt, time) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    // Smooth clay squish modulation
+    const clayFreq = 260 + this.targetClayWet * 290 + Math.sin(time * 17.0) * 65;
+    this.clayFilter.frequency.setTargetAtTime(clayFreq, t, 0.03);
+    this.clayGain.gain.setTargetAtTime(this.targetClay, t, 0.04);
+
+    // Smooth stone scrape modulation
+    const stoneFreq = 1800 + Math.sin(time * 31.0) * 420;
+    this.stoneFilter.frequency.setTargetAtTime(stoneFreq, t, 0.025);
+    this.stoneGain.gain.setTargetAtTime(this.targetStone, t, 0.035);
+
+    // Continuous water stream modulation
+    const waterFreq = 720 + this.targetWater * 1550 + Math.sin(time * 9.0) * 140;
+    this.waterFilter.frequency.setTargetAtTime(waterFreq, t, 0.06);
+    this.waterGain.gain.setTargetAtTime(this.targetWater, t, 0.07);
+
+    // Decay continuous targets smoothly each frame
+    const decay = Math.exp(-dt * 12.0);
+    this.targetClay *= decay;
+    this.targetStone *= decay;
+    this.targetWater *= Math.exp(-dt * 5.0);
+  }
+}
+
+// ============================================================================
+// 3. WATERTIGHT 256-CASE MARCHING CUBES TABLE GENERATOR
+// ============================================================================
+const MC = (() => {
+  const edges = [
+    [0,1],[2,3],[4,5],[6,7],
+    [0,2],[1,3],[4,6],[5,7],
+    [0,4],[1,5],[2,6],[3,7]
+  ];
+  const edgeMap = new Int8Array(64).fill(-1);
+  for (let i = 0; i < 12; i++) {
+    edgeMap[edges[i][0] * 8 + edges[i][1]] = i;
+    edgeMap[edges[i][1] * 8 + edges[i][0]] = i;
+  }
+  const faces = [
+    [0,2,3,1], [4,5,7,6],
+    [0,1,5,4], [2,6,7,3],
+    [0,4,6,2], [1,3,7,5]
+  ];
+  const triTable = new Array(256);
+  for (let mask = 0; mask < 256; mask++) {
+    const nxt = new Int8Array(12).fill(-1);
+    for (let fi = 0; fi < 6; fi++) {
+      const f = faces[fi];
+      const ins0 = (mask >> f[0]) & 1, ins1 = (mask >> f[1]) & 1;
+      const ins2 = (mask >> f[2]) & 1, ins3 = (mask >> f[3]) & 1;
+      const ins = [ins0, ins1, ins2, ins3];
+      const fe = [
+        edgeMap[f[0]*8 + f[1]], edgeMap[f[1]*8 + f[2]],
+        edgeMap[f[2]*8 + f[3]], edgeMap[f[3]*8 + f[0]]
+      ];
+      for (let s = 0; s < 4; s++) {
+        if (ins[s] === 0 && ins[(s + 1) & 3] === 1) {
+          let t = (s + 1) & 3;
+          while (!(ins[t] === 1 && ins[(t + 1) & 3] === 0)) t = (t + 1) & 3;
+          nxt[fe[s]] = fe[t];
+        }
+      }
+    }
+    const visited = new Uint8Array(12);
+    const tris = [];
+    for (let e = 0; e < 12; e++) {
+      if (nxt[e] === -1 || visited[e]) continue;
+      const loop = [];
+      let cur = e;
+      while (cur !== -1 && !visited[cur]) {
+        visited[cur] = 1;
+        loop.push(cur);
+        cur = nxt[cur];
+      }
+      for (let i = 1; i < loop.length - 1; i++) {
+        tris.push(loop[0], loop[i], loop[i + 1]);
+      }
+    }
+    triTable[mask] = new Int8Array(tris);
+  }
+  return { edges, triTable };
+})();
+
+// ============================================================================
+// 4. HYBRID VOXEL SDF, OCTREE CHUNKS, SOLID ADHESION & FLUID ENGINE
+// ============================================================================
+const MAT_NONE  = 0;
+const MAT_CLAY  = 1; // Terracotta clay
+const MAT_CLAYG = 2; // Natural grey clay
+const MAT_STONE = 3; // Granite / basalt
+const MAT_IRON  = 4; // Forged steel / iron
+const MAT_WATER = 5; // Flowing liquid
+
+const MODE_ADD    = 0;
+const MODE_MOLD   = 1;
+const MODE_CARVE  = 2;
+const MODE_SMOOTH = 3;
+
+const GRID_CELLS  = 64;
+const GRID_N      = 65; // 65x65x65 sample points -> 64x64x64 marchable cells
+const GRID_N2     = GRID_N * GRID_N;
+const GRID_TOTAL  = GRID_N * GRID_N * GRID_N;
+const CHUNK_SIZE  = 8;
+const CHUNKS_AXIS = 8; // 8x8x8 = 512 octree leaf chunks
+const CHUNK_COUNT = 512;
+
+const MAX_BENCH_SIZE = 1.60;
+const BENCH_Y        = 0.90;
+const VOXEL_SIZE     = MAX_BENCH_SIZE / GRID_CELLS; // 0.025 m (supports 0.8m, 1.2m, 1.6m seamlessly!)
+const ORIGIN_X       = -MAX_BENCH_SIZE * 0.5;
+const ORIGIN_Y       = BENCH_Y - 0.5 * VOXEL_SIZE; // y=1 sits flush on y=0.90m!
+const ORIGIN_Z       = -MAX_BENCH_SIZE * 0.5;
+
+const WATER_ISO      = 0.16;
+const MAX_WATER      = 1.0;
+
+class VoxelEngine {
+  constructor(gl, audio) {
+    this.gl = gl;
+    this.audio = audio;
+    this.benchSize = 1.20;
+    this.benchHalf = 0.60;
+
+    // Core per-voxel fields
+    this.solid = new Float32Array(GRID_TOTAL);
+    this.solid.fill(-1.0);
+    this.mat = new Uint8Array(GRID_TOTAL);
+    this.wet = new Uint8Array(GRID_TOTAL); // 0..255
+
+    this.water = new Float32Array(GRID_TOTAL);
+    this.waterNext = new Float32Array(GRID_TOTAL);
+    this.waterVel = new Float32Array(GRID_TOTAL);
+
+    // Scratch arrays for zero-GC physics & sculpting
+    this.visited = new Uint8Array(GRID_TOTAL);
+    this.bfsQueue = new Int32Array(GRID_TOTAL);
+    this.tempSolid = new Float32Array(GRID_TOTAL);
+    this.tempMat = new Uint8Array(GRID_TOTAL);
+    this.tempWet = new Uint8Array(GRID_TOTAL);
+
+    // Chunk dirty & octree occupancy hierarchy (512 leaf -> 64 mid -> 8 top)
+    this.solidDirty = new Uint8Array(CHUNK_COUNT);
+    this.waterDirty = new Uint8Array(CHUNK_COUNT);
+    this.chunkHasSolid = new Uint8Array(CHUNK_COUNT);
+    this.chunkHasWater = new Uint8Array(CHUNK_COUNT);
+    this.octMidSolid = new Uint8Array(64);
+    this.octTopSolid = new Uint8Array(8);
+    this.octMidWater = new Uint8Array(64);
+    this.octTopWater = new Uint8Array(8);
+
+    // GPU chunk meshes (VAO + VBO + vertexCount)
+    this.solidChunks = new Array(CHUNK_COUNT);
+    this.waterChunks = new Array(CHUNK_COUNT);
+    for (let i = 0; i < CHUNK_COUNT; i++) {
+      this.solidChunks[i] = { vao: null, vbo: null, count: 0, cap: 0 };
+      this.waterChunks[i] = { vao: null, vbo: null, count: 0, cap: 0 };
+    }
+
+    // Reusable Marching Cubes scratch buffers (max ~8*8*8*5*3 = 7680 verts)
+    this.scratchSolid = new Float32Array(8192 * 12);
+    this.scratchWater = new Float32Array(8192 * 8);
+    this.edgePos = new Float32Array(12 * 3);
+    this.edgeNorm = new Float32Array(12 * 3);
+    this.edgeW0 = new Float32Array(12 * 4);
+    this.edgeExtra = new Float32Array(12 * 2);
+
+    // Physics state
+    this.gravityEnabled = true;
+    this.freezeTime = false;
+    this.fallAccum = 0;
+    this.fallVel = 0;
+    this.hasFloatingSolids = false;
+    this.solidPhysicsDirty = false;
+    this.activeWaterCells = 0;
+    this.activeSolidChunks = 0;
+    this.activeWaterChunks = 0;
+    this.waterFlowEnergy = 0;
+    this.sculptingActive = false;
+    this.sculptProtectPos = [0, 0, 0];
+    this.sculptProtectR = 0;
+
+    // Grabbed detached cluster state
+    this.grabbed = null; // { voxels: [{dx,dy,dz,d,m,w}], mesh: {vao,vbo,count}, anchorPos, anchorMat }
+  }
+
+  idx(x, y, z) { return x + y * GRID_N + z * GRID_N2; }
+  cidx(cx, cy, cz) { return cx + (cy << 3) + (cz << 6); }
+
+  worldToGrid(wx, wy, wz) {
+    return [
+      (wx - ORIGIN_X) / VOXEL_SIZE,
+      (wy - ORIGIN_Y) / VOXEL_SIZE,
+      (wz - ORIGIN_Z) / VOXEL_SIZE
+    ];
+  }
+
+  setBenchSize(sizeMeters) {
+    this.benchSize = Math.max(0.80, Math.min(MAX_BENCH_SIZE, sizeMeters));
+    this.benchHalf = this.benchSize * 0.5;
+    this.solidPhysicsDirty = true;
+    this.waterDirty.fill(1);
+  }
+
+  isOnBench(gx, gz) {
+    const wx = ORIGIN_X + gx * VOXEL_SIZE;
+    const wz = ORIGIN_Z + gz * VOXEL_SIZE;
+    return Math.abs(wx) <= this.benchHalf - 0.008 && Math.abs(wz) <= this.benchHalf - 0.008;
+  }
+
+  markSolidDirtyVoxel(x, y, z) {
+    const cx0 = Math.max(0, Math.min(7, (x - 1) >> 3));
+    const cx1 = Math.max(0, Math.min(7, (x + 1) >> 3));
+    const cy0 = Math.max(0, Math.min(7, (y - 1) >> 3));
+    const cy1 = Math.max(0, Math.min(7, (y + 1) >> 3));
+    const cz0 = Math.max(0, Math.min(7, (z - 1) >> 3));
+    const cz1 = Math.max(0, Math.min(7, (z + 1) >> 3));
+    for (let cz = cz0; cz <= cz1; cz++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          this.solidDirty[cx + (cy << 3) + (cz << 6)] = 1;
+        }
+      }
+    }
+  }
+
+  markWaterDirtyVoxel(x, y, z) {
+    const cx0 = Math.max(0, Math.min(7, (x - 1) >> 3));
+    const cx1 = Math.max(0, Math.min(7, (x + 1) >> 3));
+    const cy0 = Math.max(0, Math.min(7, (y - 1) >> 3));
+    const cy1 = Math.max(0, Math.min(7, (y + 1) >> 3));
+    const cz0 = Math.max(0, Math.min(7, (z - 1) >> 3));
+    const cz1 = Math.max(0, Math.min(7, (z + 1) >> 3));
+    for (let cz = cz0; cz <= cz1; cz++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          this.waterDirty[cx + (cy << 3) + (cz << 6)] = 1;
+        }
+      }
+    }
+  }
+
+  markRegionDirty(x0, y0, z0, x1, y1, z1, solidFlag, waterFlag) {
+    const cx0 = Math.max(0, (x0 - 1) >> 3), cx1 = Math.min(7, (x1 + 1) >> 3);
+    const cy0 = Math.max(0, (y0 - 1) >> 3), cy1 = Math.min(7, (y1 + 1) >> 3);
+    const cz0 = Math.max(0, (z0 - 1) >> 3), cz1 = Math.min(7, (z1 + 1) >> 3);
+    for (let cz = cz0; cz <= cz1; cz++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          const ci = cx + (cy << 3) + (cz << 6);
+          if (solidFlag) this.solidDirty[ci] = 1;
+          if (waterFlag) this.waterDirty[ci] = 1;
+        }
+      }
+    }
+  }
+
+  updateOctreeFlags(ci, isWater, hasGeo) {
+    const cx = ci & 7, cy = (ci >> 3) & 7, cz = (ci >> 6) & 7;
+    const midIdx = (cx >> 1) + ((cy >> 1) << 2) + ((cz >> 1) << 4);
+    const topIdx = (cx >> 2) + ((cy >> 2) << 1) + ((cz >> 2) << 2);
+    const leafArr = isWater ? this.chunkHasWater : this.chunkHasSolid;
+    const midArr = isWater ? this.octMidWater : this.octMidSolid;
+    const topArr = isWater ? this.octTopWater : this.octTopSolid;
+
+    const prev = leafArr[ci];
+    const next = hasGeo ? 1 : 0;
+    if (prev === next) return;
+    leafArr[ci] = next;
+    const delta = next - prev;
+    if (isWater) this.activeWaterChunks += delta;
+    else this.activeSolidChunks += delta;
+
+    // Recompute mid node (8 leaves)
+    const bx = cx & 6, by = cy & 6, bz = cz & 6;
+    let mAny = 0;
+    for (let dz = 0; dz < 2; dz++)
+      for (let dy = 0; dy < 2; dy++)
+        for (let dx = 0; dx < 2; dx++)
+          mAny |= leafArr[(bx+dx) + ((by+dy)<<3) + ((bz+dz)<<6)];
+    midArr[midIdx] = mAny;
+
+    // Recompute top node (8 mid nodes)
+    const tx = (cx >> 1) & 2, ty = (cy >> 1) & 2, tz = (cz >> 1) & 2;
+    let tAny = 0;
+    for (let dz = 0; dz < 2; dz++)
+      for (let dy = 0; dy < 2; dy++)
+        for (let dx = 0; dx < 2; dx++)
+          tAny |= midArr[(tx+dx) + ((ty+dy)<<2) + ((tz+dz)<<4)];
+    topArr[topIdx] = tAny;
+  }
+
+  clearAll() {
+    this.solid.fill(-1.0);
+    this.mat.fill(0);
+    this.wet.fill(0);
+    this.water.fill(0);
+    this.waterVel.fill(0);
+    this.solidDirty.fill(1);
+    this.waterDirty.fill(1);
+    this.activeWaterCells = 0;
+    this.hasFloatingSolids = false;
+    this.solidPhysicsDirty = false;
+    this.releaseGrabbed(false);
+  }
+
+  drainWater() {
+    this.water.fill(0);
+    this.waterVel.fill(0);
+    this.waterDirty.fill(1);
+    this.activeWaterCells = 0;
+    this.waterFlowEnergy = 0;
+  }
+
+  // Displace water upward/outward when solid fills a water cell
+  displaceWaterAt(x, y, z) {
+    const id = this.idx(x, y, z);
+    const w = this.water[id];
+    if (w <= 0.001) return;
+    this.water[id] = 0;
+    this.waterVel[id] = 0;
+    this.markWaterDirtyVoxel(x, y, z);
+    // Find nearest open cell above or adjacent
+    const offsets = [[0,1,0],[0,2,0],[1,1,0],[-1,1,0],[0,1,1],[0,1,-1],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,3,0]];
+    for (let i = 0; i < offsets.length; i++) {
+      const nx = x + offsets[i][0], ny = y + offsets[i][1], nz = z + offsets[i][2];
+      if (nx > 1 && nx < GRID_N-2 && ny > 1 && ny < GRID_N-2 && nz > 1 && nz < GRID_N-2) {
+        const nid = this.idx(nx, ny, nz);
+        if (this.solid[nid] <= 0) {
+          this.water[nid] = Math.min(1.5, this.water[nid] + w);
+          this.waterVel[nid] = Math.min(2.0, this.waterVel[nid] + 0.9);
+          this.markWaterDirtyVoxel(nx, ny, nz);
+          return;
+        }
+      }
+    }
+  }
+
+  // ---- SCULPTING & SPAWNING ----
+  applyBrush(wx, wy, wz, prevWx, prevWy, prevWz, radius, mode, matId, dt) {
+    const [gx, gy, gz] = this.worldToGrid(wx, wy, wz);
+    const gr = radius / VOXEL_SIZE;
+    const pad = mode === MODE_MOLD ? Math.ceil(gr + 3) : Math.ceil(gr + 2);
+    const x0 = Math.max(1, Math.floor(gx - pad)), x1 = Math.min(GRID_N - 2, Math.ceil(gx + pad));
+    const y0 = Math.max(1, Math.floor(gy - pad)), y1 = Math.min(GRID_N - 2, Math.ceil(gy + pad));
+    const z0 = Math.max(1, Math.floor(gz - pad)), z1 = Math.min(GRID_N - 2, Math.ceil(gz + pad));
+    if (x0 > x1 || y0 > y1 || z0 > z1) return 0;
+
+    this.sculptProtectPos[0] = gx;
+    this.sculptProtectPos[1] = gy;
+    this.sculptProtectPos[2] = gz;
+    this.sculptProtectR = gr + 3.0;
+
+    let hitCount = 0;
+    let avgWet = 0;
+    let dominantMat = matId;
+
+    // Water Pouring in ADD mode
+    if (mode === MODE_ADD && matId === MAT_WATER) {
+      const pourRate = Math.min(0.65, dt * 16.0);
+      for (let z = z0; z <= z1; z++) {
+        const dz = z - gz;
+        for (let y = y0; y <= y1; y++) {
+          const dy = y - gy;
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - gx;
+            const dist = Math.hypot(dx, dy, dz);
+            if (dist < gr * 0.72) {
+              const id = this.idx(x, y, z);
+              if (this.solid[id] <= 0) {
+                const falloff = 1.0 - dist / (gr * 0.72);
+                this.water[id] = Math.min(1.25, this.water[id] + pourRate * (0.45 + 0.55 * falloff));
+                this.waterVel[id] = Math.min(2.0, this.waterVel[id] + 0.55);
+                hitCount++;
+              }
+            }
+          }
+        }
+      }
+      if (hitCount > 0) this.markRegionDirty(x0, y0, z0, x1, y1, z1, false, true);
+      return hitCount;
+    }
+
+    if (mode === MODE_ADD) {
+      // Material-authentic SDF buildup
+      for (let z = z0; z <= z1; z++) {
+        const dz = z - gz;
+        for (let y = y0; y <= y1; y++) {
+          const dy = y - gy;
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - gx;
+            let dist = Math.hypot(dx, dy, dz);
+            // Subtle stone faceting when adding Stone
+            if (matId === MAT_STONE) {
+              const facet = (Math.sin(x * 0.85 + y * 0.4) * Math.cos(z * 0.75 - y * 0.5)) * 0.38;
+              dist += facet;
+            }
+            const sdf = (gr - dist) * 0.55;
+            if (sdf > -0.9) {
+              const id = this.idx(x, y, z);
+              const prev = this.solid[id];
+              const next = Math.min(1.0, Math.max(prev, sdf));
+              if (next > prev + 0.001) {
+                this.solid[id] = next;
+                if (sdf > -0.15) {
+                  this.mat[id] = matId;
+                  if (matId === MAT_CLAY || matId === MAT_CLAYG) {
+                    // Fresh clay starts slightly moist
+                    if (prev <= 0) this.wet[id] = Math.max(this.wet[id], 28);
+                  } else {
+                    if (prev <= 0) this.wet[id] = 0;
+                  }
+                }
+                if (next > 0 && this.water[id] > 0) this.displaceWaterAt(x, y, z);
+                hitCount++;
+              }
+            }
+          }
+        }
+      }
+      if (hitCount > 0) {
+        this.markRegionDirty(x0, y0, z0, x1, y1, z1, true, false);
+        this.solidPhysicsDirty = true;
+      }
+    } else if (mode === MODE_CARVE) {
+      // Carve / Chisel solid (or scoop water if water selected)
+      for (let z = z0; z <= z1; z++) {
+        const dz = z - gz;
+        for (let y = y0; y <= y1; y++) {
+          const dy = y - gy;
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - gx;
+            const id = this.idx(x, y, z);
+            if (matId === MAT_WATER) {
+              const dist = Math.hypot(dx, dy, dz);
+              if (dist < gr && this.water[id] > 0) {
+                this.water[id] *= Math.max(0, dist / gr);
+                hitCount++;
+              }
+              continue;
+            }
+            const m = this.mat[id];
+            let dist = Math.hypot(dx, dy, dz);
+            if (m === MAT_STONE) {
+              dist += Math.sin(x * 1.1 + z * 0.9) * 0.25;
+            }
+            const cutSdf = (dist - gr) * 0.65;
+            if (cutSdf < 0.9 && this.solid[id] > cutSdf) {
+              const rate = (m === MAT_STONE || m === MAT_IRON) ? 0.55 : 0.95;
+              const next = Math.max(-1.0, this.solid[id] + (cutSdf - this.solid[id]) * rate);
+              if (next < this.solid[id] - 0.001) {
+                this.solid[id] = next;
+                if (next <= -0.5) { this.mat[id] = 0; this.wet[id] = 0; }
+                dominantMat = m || dominantMat;
+                avgWet += this.wet[id];
+                hitCount++;
+              }
+            }
+          }
+        }
+      }
+      if (hitCount > 0) {
+        this.markRegionDirty(x0, y0, z0, x1, y1, z1, matId !== MAT_WATER, matId === MAT_WATER);
+        this.solidPhysicsDirty = true;
+      }
+    } else if (mode === MODE_MOLD) {
+      // Smooth Push / Pull Deformation via Semi-Lagrangian Advection
+      const dvx = (wx - prevWx) / VOXEL_SIZE;
+      const dvy = (wy - prevWy) / VOXEL_SIZE;
+      const dvz = (wz - prevWz) / VOXEL_SIZE;
+      const moveLen = Math.hypot(dvx, dvy, dvz);
+      if (moveLen < 0.02) return 0;
+
+      // Splash water if moving through water
+      let waterSplashed = false;
+      for (let z = z0; z <= z1; z++) {
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const dist = Math.hypot(x - gx, y - gy, z - gz);
+            if (dist < gr) {
+              const id = this.idx(x, y, z);
+              if (this.water[id] > 0.05) {
+                this.waterVel[id] = Math.min(2.5, this.waterVel[id] + moveLen * 0.6);
+                const tx = Math.max(1, Math.min(GRID_N-2, Math.round(x + dvx * 0.8)));
+                const ty = Math.max(1, Math.min(GRID_N-2, Math.round(y + dvy * 0.8)));
+                const tz = Math.max(1, Math.min(GRID_N-2, Math.round(z + dvz * 0.8)));
+                const tid = this.idx(tx, ty, tz);
+                if (tid !== id && this.solid[tid] <= 0) {
+                  const moved = this.water[id] * 0.45;
+                  this.water[id] -= moved;
+                  this.water[tid] = Math.min(1.4, this.water[tid] + moved);
+                  this.waterVel[tid] = Math.min(2.5, this.waterVel[tid] + 1.1);
+                  waterSplashed = true;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (waterSplashed) this.markRegionDirty(x0, y0, z0, x1, y1, z1, false, true);
+
+      // Copy local bounding box for solid advection
+      for (let z = z0; z <= z1; z++) {
+        for (let y = y0; y <= y1; y++) {
+          const base = y * GRID_N + z * GRID_N2;
+          for (let x = x0; x <= x1; x++) {
+            const id = x + base;
+            this.tempSolid[id] = this.solid[id];
+            this.tempMat[id] = this.mat[id];
+            this.tempWet[id] = this.wet[id];
+          }
+        }
+      }
+
+      const maxShift = Math.min(2.2, moveLen * 1.15);
+      const nxv = (dvx / moveLen) * maxShift;
+      const nyv = (dvy / moveLen) * maxShift;
+      const nzv = (dvz / moveLen) * maxShift;
+
+      for (let z = z0; z <= z1; z++) {
+        const dz = z - gz;
+        for (let y = y0; y <= y1; y++) {
+          const dy = y - gy;
+          for (let x = x0; x <= x1; x++) {
+            const dx = x - gx;
+            const dist = Math.hypot(dx, dy, dz);
+            if (dist >= gr) continue;
+            const id = this.idx(x, y, z);
+            const curMat = this.tempMat[id];
+            // Material resistance: Clay soft & malleable (wetter = softer!), Stone & Iron rigid
+            let malleability = 1.0;
+            if (curMat === MAT_CLAY || curMat === MAT_CLAYG) {
+              malleability = 0.92 + (this.tempWet[id] / 255) * 0.35;
+            } else if (curMat === MAT_STONE) {
+              malleability = 0.14;
+            } else if (curMat === MAT_IRON) {
+              malleability = 0.18;
+            }
+            const falloff = Math.pow(1.0 - dist / gr, 1.4) * malleability;
+            const sx = Math.max(1, Math.min(GRID_N - 2, x - nxv * falloff));
+            const sy = Math.max(1, Math.min(GRID_N - 2, y - nyv * falloff));
+            const sz = Math.max(1, Math.min(GRID_N - 2, z - nzv * falloff));
+
+            // Trilinear sample tempSolid
+            const ix = Math.floor(sx), iy = Math.floor(sy), iz = Math.floor(sz);
+            const fx = sx - ix, fy = sy - iy, fz = sz - iz;
+            const i000 = ix + iy*GRID_N + iz*GRID_N2;
+            const d00 = this.tempSolid[i000]*(1-fx) + this.tempSolid[i000+1]*fx;
+            const d10 = this.tempSolid[i000+GRID_N]*(1-fx) + this.tempSolid[i000+GRID_N+1]*fx;
+            const d01 = this.tempSolid[i000+GRID_N2]*(1-fx) + this.tempSolid[i000+GRID_N2+1]*fx;
+            const d11 = this.tempSolid[i000+GRID_N+GRID_N2]*(1-fx) + this.tempSolid[i000+GRID_N+GRID_N2+1]*fx;
+            const sampled = (d00*(1-fy) + d10*fy)*(1-fz) + (d01*(1-fy) + d11*fy)*fz;
+
+            if (Math.abs(sampled - this.solid[id]) > 0.002) {
+              this.solid[id] = sampled;
+              const nearest = Math.round(sx) + Math.round(sy)*GRID_N + Math.round(sz)*GRID_N2;
+              if (sampled > -0.2 && this.tempMat[nearest] !== 0) {
+                this.mat[id] = this.tempMat[nearest];
+                this.wet[id] = this.tempWet[nearest];
+                dominantMat = this.mat[id];
+                avgWet += this.wet[id];
+              }
+              if (sampled > 0 && this.water[id] > 0) this.displaceWaterAt(x, y, z);
+              hitCount++;
+            }
+          }
+        }
+      }
+      if (hitCount > 0) {
+        this.markRegionDirty(x0, y0, z0, x1, y1, z1, true, false);
+        this.solidPhysicsDirty = true;
+      }
+    } else if (mode === MODE_SMOOTH) {
+      // 3D Laplacian Smooth
+      for (let z = z0; z <= z1; z++) {
+        for (let y = y0; y <= y1; y++) {
+          const base = y * GRID_N + z * GRID_N2;
+          for (let x = x0; x <= x1; x++) this.tempSolid[x + base] = this.solid[x + base];
+        }
+      }
+      for (let z = z0 + 1; z <= z1 - 1; z++) {
+        const dz = z - gz;
+        for (let y = y0 + 1; y <= y1 - 1; y++) {
+          const dy = y - gy;
+          for (let x = x0 + 1; x <= x1 - 1; x++) {
+            const dx = x - gx;
+            const dist = Math.hypot(dx, dy, dz);
+            if (dist >= gr) continue;
+            const id = this.idx(x, y, z);
+            const avg = (
+              this.tempSolid[id-1] + this.tempSolid[id+1] +
+              this.tempSolid[id-GRID_N] + this.tempSolid[id+GRID_N] +
+              this.tempSolid[id-GRID_N2] + this.tempSolid[id+GRID_N2]
+            ) / 6.0;
+            const w = (1.0 - dist / gr) * 0.48;
+            const next = this.tempSolid[id] * (1.0 - w) + avg * w;
+            if (Math.abs(next - this.solid[id]) > 0.002) {
+              this.solid[id] = next;
+              if (this.mat[id] !== 0) dominantMat = this.mat[id];
+              avgWet += this.wet[id];
+              hitCount++;
+            }
+          }
+        }
+      }
+      if (hitCount > 0) {
+        this.markRegionDirty(x0, y0, z0, x1, y1, z1, true, false);
+        this.solidPhysicsDirty = true;
+      }
+    }
+
+    if (hitCount > 0) {
+      const speed = Math.hypot(wx - prevWx, wy - prevWy, wz - prevWz) / Math.max(dt, 0.008);
+      this.audio.feedSculpt(dominantMat, speed, (avgWet / hitCount) / 255);
+    }
+    return hitCount;
+  }
+
+  // ---- QUICK SPAWN PRESETS ----
+  spawnPreset(type, clayVariant = MAT_CLAY) {
+    // Pick an open area inside the active workbench footprint (0.8m / 1.2m / 1.6m)
+    const span = Math.max(4, Math.floor((this.benchHalf - 0.16) / VOXEL_SIZE));
+    const candidates = [
+      [32 - span, 32 + span], [32 + span, 32 + span],
+      [32 - span, 32 - span], [32 + span, 32 - span],
+      [32, 32 + span], [32 + span, 32], [32, 32]
+    ];
+    let cx = 32, cz = 32;
+    for (const [tx, tz] of candidates) {
+      if (tx < 6 || tx > GRID_N - 7 || tz < 6 || tz > GRID_N - 7) continue;
+      let occupied = false;
+      for (let dz = -4; dz <= 4 && !occupied; dz += 2) {
+        for (let dx = -4; dx <= 4 && !occupied; dx += 2) {
+          for (let y = 2; y <= 12; y += 3) {
+            if (this.solid[this.idx(tx + dx, y, tz + dz)] > 0) { occupied = true; break; }
+          }
+        }
+      }
+      if (!occupied) { cx = tx; cz = tz; break; }
+    }
+    const cy = this.gravityEnabled ? 17 : 18;
+
+    if (type === 'claySphere') {
+      const r = 6.5;
+      this.stampShape(cx, cy, cz, r + 2, (x, y, z) => r - Math.hypot(x - cx, y - cy, z - cz), clayVariant, 45);
+      this.audio.playImpact(MAT_CLAY, 0.4);
+    } else if (type === 'stoneBlock') {
+      const hx = 5.4, hy = 4.4, hz = 5.4;
+      this.stampShape(cx, cy, cz, 9, (x, y, z) => {
+        const dx = Math.abs(x - cx) - hx, dy = Math.abs(y - cy) - hy, dz = Math.abs(z - cz) - hz;
+        const outside = Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0));
+        const inside = Math.min(Math.max(dx, dy, dz), 0);
+        const chisel = Math.sin(x * 0.65 + y * 0.45) * Math.cos(z * 0.75) * 0.22;
+        return -(outside + inside) + chisel;
+      }, MAT_STONE, 0);
+      this.audio.playImpact(MAT_STONE, 0.5);
+    } else if (type === 'ironRing') {
+      const R = 6.2, rTube = 1.9;
+      this.stampShape(cx, cy, cz, 10, (x, y, z) => {
+        const qx = Math.hypot(x - cx, z - cz) - R;
+        const qy = y - cy;
+        return rTube - Math.hypot(qx, qy);
+      }, MAT_IRON, 0);
+      this.audio.playIronClank(0.45, 440);
+    }
+    this.solidPhysicsDirty = true;
+  }
+
+  stampShape(cx, cy, cz, pad, sdfFn, matId, wetness) {
+    const x0 = Math.max(2, Math.floor(cx - pad)), x1 = Math.min(GRID_N - 3, Math.ceil(cx + pad));
+    const y0 = Math.max(1, Math.floor(cy - pad)), y1 = Math.min(GRID_N - 3, Math.ceil(cy + pad));
+    const z0 = Math.max(2, Math.floor(cz - pad)), z1 = Math.min(GRID_N - 3, Math.ceil(cz + pad));
+    for (let z = z0; z <= z1; z++) {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const d = Math.max(-1.0, Math.min(1.0, sdfFn(x, y, z) * 0.55));
+          if (d > -0.95) {
+            const id = this.idx(x, y, z);
+            if (d > this.solid[id]) {
+              this.solid[id] = d;
+              if (d > -0.15) { this.mat[id] = matId; this.wet[id] = wetness; }
+              if (d > 0 && this.water[id] > 0) this.displaceWaterAt(x, y, z);
+            }
+          }
+        }
+      }
+    }
+    this.markRegionDirty(x0, y0, z0, x1, y1, z1, true, false);
+  }
+
+  // Starter artisan studio showcase: Centered terracotta pottery bowl on the turntable + stone pedestal + iron ring
+  loadArtisanStarterScene() {
+    this.clearAll();
+
+    // 1. Hand-thrown Terracotta Clay Bowl centered on the pottery wheel (32, 32)
+    const bx = 32, bz = 32;
+    for (let z = 18; z <= 46; z++) {
+      for (let y = 1; y <= 16; y++) {
+        for (let x = 18; x <= 46; x++) {
+          const rx = x - bx, rz = z - bz;
+          const rHoriz = Math.hypot(rx, rz);
+          // Organic hand-thrown pottery curve (~40cm diameter)
+          const outerR = 7.8 + Math.sin(y * 0.22) * 2.5;
+          const innerR = outerR - 2.0;
+          let d;
+          if (y <= 2) {
+            d = (outerR - rHoriz);
+          } else if (y <= 11) {
+            const outerD = outerR - rHoriz;
+            const innerD = rHoriz - innerR;
+            const topD = 11.4 - y;
+            d = Math.min(outerD, innerD, topD);
+          } else {
+            d = -2.0;
+          }
+          if (y >= 2 && y <= 4 && rHoriz < innerR + 1.2) {
+            d = Math.max(d, 2.8 - y);
+          }
+          const clamped = Math.max(-1.0, Math.min(1.0, d * 0.62));
+          const id = this.idx(x, y, z);
+          if (clamped > this.solid[id]) {
+            this.solid[id] = clamped;
+            if (clamped > -0.15) {
+              this.mat[id] = MAT_CLAY;
+              this.wet[id] = 35;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Chiseled Granite Stone Pedestal Block to the right-back
+    this.stampShape(47, 5, 22, 8, (x, y, z) => {
+      const dx = Math.abs(x - 47) - 3.8;
+      const dy = Math.abs(y - 5) - 4.2;
+      const dz = Math.abs(z - 22) - 3.8;
+      const out = Math.hypot(Math.max(dx,0), Math.max(dy,0), Math.max(dz,0));
+      const inn = Math.min(Math.max(dx,dy,dz), 0);
+      const chisel = Math.sin(x * 0.7 + y * 0.5) * Math.cos(z * 0.75) * 0.18;
+      return -(out + inn) + chisel;
+    }, MAT_STONE, 0);
+
+    // 3. Forged Iron Ring resting & bonded atop the Stone Pedestal
+    this.stampShape(47, 10.2, 22, 6, (x, y, z) => {
+      const qx = Math.hypot(x - 47, z - 22) - 3.1;
+      const qy = y - 10.2;
+      return 1.35 - Math.hypot(qx, qy);
+    }, MAT_IRON, 0);
+
+    // 4. Starter pool of clear cyan-blue water inside the terracotta basin
+    for (let z = 24; z <= 40; z++) {
+      for (let y = 3; y <= 7; y++) {
+        for (let x = 24; x <= 40; x++) {
+          if (Math.hypot(x - bx, z - bz) < 6.0) {
+            const id = this.idx(x, y, z);
+            if (this.solid[id] <= 0) {
+              this.water[id] = 0.85;
+              this.waterVel[id] = 0.25;
+            }
+          }
+        }
+      }
+    }
+
+    this.solidDirty.fill(1);
+    this.waterDirty.fill(1);
+    this.solidPhysicsDirty = true;
+  }
+
+  // ---- SOLID ADHESION & DETACHED CLUSTER FALLING ----
+  stepSolidPhysics(dt) {
+    if (!this.gravityEnabled || this.freezeTime) {
+      this.fallVel = 0;
+      this.fallAccum = 0;
+      return;
+    }
+
+    // Only run BFS if solids were modified or we already know some solids are falling
+    if (!this.solidPhysicsDirty && !this.hasFloatingSolids) return;
+
+    this.visited.fill(0);
+    let qHead = 0, qTail = 0;
+
+    // Seed BFS with every solid cell anchored on workbench layer y=1
+    // PLUS cells currently protected under the user's active sculpting brush!
+    for (let z = 1; z < GRID_N - 1; z++) {
+      const zOff = z * GRID_N2;
+      for (let x = 1; x < GRID_N - 1; x++) {
+        const id = x + GRID_N + zOff; // y = 1
+        if (this.solid[id] > 0) {
+          this.visited[id] = 1;
+          this.bfsQueue[qTail++] = id;
+        }
+      }
+    }
+
+    if (this.sculptingActive) {
+      const [px, py, pz] = this.sculptProtectPos;
+      const pr = this.sculptProtectR;
+      const x0 = Math.max(1, Math.floor(px - pr)), x1 = Math.min(GRID_N - 2, Math.ceil(px + pr));
+      const y0 = Math.max(1, Math.floor(py - pr)), y1 = Math.min(GRID_N - 2, Math.ceil(py + pr));
+      const z0 = Math.max(1, Math.floor(pz - pr)), z1 = Math.min(GRID_N - 2, Math.ceil(pz + pr));
+      for (let z = z0; z <= z1; z++) {
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const id = this.idx(x, y, z);
+            if (this.solid[id] > 0 && !this.visited[id]) {
+              this.visited[id] = 1;
+              this.bfsQueue[qTail++] = id;
+            }
+          }
+        }
+      }
+    }
+
+    // 6-neighbor connectivity BFS (Clay, Stone, Iron all bond automatically!)
+    while (qHead < qTail) {
+      const id = this.bfsQueue[qHead++];
+      const n1 = id + 1, n2 = id - 1;
+      const n3 = id + GRID_N, n4 = id - GRID_N;
+      const n5 = id + GRID_N2, n6 = id - GRID_N2;
+      if (!this.visited[n1] && this.solid[n1] > 0) { this.visited[n1] = 1; this.bfsQueue[qTail++] = n1; }
+      if (!this.visited[n2] && this.solid[n2] > 0) { this.visited[n2] = 1; this.bfsQueue[qTail++] = n2; }
+      if (!this.visited[n3] && this.solid[n3] > 0) { this.visited[n3] = 1; this.bfsQueue[qTail++] = n3; }
+      if (!this.visited[n4] && this.solid[n4] > 0) { this.visited[n4] = 1; this.bfsQueue[qTail++] = n4; }
+      if (!this.visited[n5] && this.solid[n5] > 0) { this.visited[n5] = 1; this.bfsQueue[qTail++] = n5; }
+      if (!this.visited[n6] && this.solid[n6] > 0) { this.visited[n6] = 1; this.bfsQueue[qTail++] = n6; }
+    }
+
+    // Check if any solid cell is unvisited (detached / unsupported)
+    let floatingCount = 0;
+    let minX = GRID_N, maxX = 0, minY = GRID_N, maxY = 0, minZ = GRID_N, maxZ = 0;
+    let impactMat = MAT_CLAY;
+
+    for (let z = 1; z < GRID_N - 1; z++) {
+      const zOff = z * GRID_N2;
+      for (let y = 2; y < GRID_N - 1; y++) {
+        const yzOff = y * GRID_N + zOff;
+        for (let x = 1; x < GRID_N - 1; x++) {
+          const id = x + yzOff;
+          if (this.solid[id] > 0 && !this.visited[id]) {
+            floatingCount++;
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+            if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+            if (this.mat[id] > impactMat) impactMat = this.mat[id];
+          }
+        }
+      }
+    }
+
+    this.solidPhysicsDirty = false;
+    if (floatingCount === 0) {
+      this.hasFloatingSolids = false;
+      this.fallVel = 0;
+      this.fallAccum = 0;
+      return;
+    }
+
+    this.hasFloatingSolids = true;
+    // Accelerate under gravity (9.8 m/s^2 in voxel units)
+    this.fallVel = Math.min(4.5, this.fallVel + 9.8 * dt);
+    this.fallAccum += (this.fallVel * dt) / VOXEL_SIZE;
+
+    const steps = Math.min(2, Math.floor(this.fallAccum));
+    if (steps <= 0) return;
+    this.fallAccum -= steps;
+
+    // Include 1-voxel SDF halo around floating solids so smooth surfaces stay crisp while falling
+    const rx0 = Math.max(1, minX - 1), rx1 = Math.min(GRID_N - 2, maxX + 1);
+    const ry0 = Math.max(1, minY - 1), ry1 = Math.min(GRID_N - 2, maxY + 1);
+    const rz0 = Math.max(1, minZ - 1), rz1 = Math.min(GRID_N - 2, maxZ + 1);
+
+    let landed = false;
+    // Move unvisited solid voxels down by 1 cell bottom-to-top
+    for (let y = ry0 + 1; y <= ry1; y++) {
+      for (let z = rz0; z <= rz1; z++) {
+        const base = y * GRID_N + z * GRID_N2;
+        for (let x = rx0; x <= rx1; x++) {
+          const id = x + base;
+          if (!this.visited[id] && this.solid[id] > 0) {
+            const below = id - GRID_N;
+            // Shift down
+            if (this.solid[below] <= 0) {
+              this.solid[below] = this.solid[id];
+              this.mat[below] = this.mat[id];
+              this.wet[below] = this.wet[id];
+              if (this.water[below] > 0) this.displaceWaterAt(x, y - 1, z);
+            }
+            this.solid[id] = -0.65;
+            this.mat[id] = 0;
+            this.wet[id] = 0;
+
+            // Check if newly placed cell now touches workbench y=1 or a grounded solid
+            const b2 = below - GRID_N;
+            if (y - 1 === 1 || this.visited[b2] || this.visited[below-1] || this.visited[below+1] || this.visited[below-GRID_N2] || this.visited[below+GRID_N2]) {
+              landed = true;
+            }
+          }
+        }
+      }
+    }
+
+    this.markRegionDirty(rx0, Math.max(1, ry0 - 1), rz0, rx1, ry1, rz1, true, false);
+    this.solidPhysicsDirty = true;
+
+    if (landed) {
+      this.audio.playImpact(impactMat, Math.min(1.0, 0.35 + this.fallVel * 0.25));
+      this.fallVel *= 0.2;
+    }
+  }
+
+  // ---- GRAB & MOVE ANY CONNECTED SOLID CLUSTER (WITH ZERO-G SUSPENSION & PINHOLE-FREE ROTATION) ----
+  tryGrabCluster(wx, wy, wz, grabWorldMat) {
+    if (this.grabbed) return false;
+    const [gx, gy, gz] = this.worldToGrid(wx, wy, wz);
+    const ix = Math.round(gx), iy = Math.round(gy), iz = Math.round(gz);
+    // Search 4-voxel neighborhood around cursor for nearest solid voxel
+    let seed = -1, bestDist = 1e9;
+    for (let dz = -4; dz <= 4; dz++) {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const x = ix + dx, y = iy + dy, z = iz + dz;
+          if (x < 1 || x >= GRID_N-1 || y < 1 || y >= GRID_N-1 || z < 1 || z >= GRID_N-1) continue;
+          const id = this.idx(x, y, z);
+          if (this.solid[id] > 0) {
+            const d = dx*dx + dy*dy + dz*dz;
+            if (d < bestDist) { bestDist = d; seed = id; }
+          }
+        }
+      }
+    }
+    if (seed === -1) return false;
+
+    // Collect full connected solid cluster via BFS (up to 40,000 voxels)
+    this.visited.fill(0);
+    let qHead = 0, qTail = 0;
+    this.visited[seed] = 1;
+    this.bfsQueue[qTail++] = seed;
+
+    while (qHead < qTail && qTail < 40000) {
+      const id = this.bfsQueue[qHead++];
+      const nbrs = [id+1, id-1, id+GRID_N, id-GRID_N, id+GRID_N2, id-GRID_N2];
+      for (let i = 0; i < 6; i++) {
+        const n = nbrs[i];
+        if (!this.visited[n] && this.solid[n] > 0) {
+          this.visited[n] = 1;
+          this.bfsQueue[qTail++] = n;
+        }
+      }
+    }
+
+    let minX = GRID_N, maxX = 0, minY = GRID_N, maxY = 0, minZ = GRID_N, maxZ = 0;
+    let sumX = 0, sumY = 0, sumZ = 0;
+    let dominantMat = MAT_CLAY;
+
+    for (let i = 0; i < qTail; i++) {
+      const id = this.bfsQueue[i];
+      const z = (id / GRID_N2) | 0;
+      const rem = id - z * GRID_N2;
+      const y = (rem / GRID_N) | 0;
+      const x = rem - y * GRID_N;
+      sumX += x; sumY += y; sumZ += z;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      if (this.mat[id] > dominantMat) dominantMat = this.mat[id];
+    }
+
+    const invN = 1.0 / qTail;
+    const cx = ORIGIN_X + sumX * invN * VOXEL_SIZE;
+    const cy = ORIGIN_Y + sumY * invN * VOXEL_SIZE;
+    const cz = ORIGIN_Z + sumZ * invN * VOXEL_SIZE;
+
+    // Build live preview mesh before erasing from main grid
+    const mesh = this.buildSubMesh(minX, minY, minZ, maxX, maxY, maxZ, this.visited, cx, cy, cz);
+
+    // Copy compact cropped 3D SDF sub-volume (+1 voxel halo) for pinhole-free inverse resampling on release!
+    const bx0 = Math.max(0, minX - 1), bx1 = Math.min(GRID_N - 1, maxX + 1);
+    const by0 = Math.max(0, minY - 1), by1 = Math.min(GRID_N - 1, maxY + 1);
+    const bz0 = Math.max(0, minZ - 1), bz1 = Math.min(GRID_N - 1, maxZ + 1);
+    const sx = bx1 - bx0 + 1, sy = by1 - by0 + 1, sz = bz1 - bz0 + 1;
+    const subSolid = new Float32Array(sx * sy * sz).fill(-1.0);
+    const subMat = new Uint8Array(sx * sy * sz);
+    const subWet = new Uint8Array(sx * sy * sz);
+
+    for (let z = bz0; z <= bz1; z++) {
+      for (let y = by0; y <= by1; y++) {
+        for (let x = bx0; x <= bx1; x++) {
+          const id = this.idx(x, y, z);
+          const sid = (x - bx0) + (y - by0) * sx + (z - bz0) * sx * sy;
+          if (this.visited[id]) {
+            subSolid[sid] = this.solid[id];
+            subMat[sid] = this.mat[id];
+            subWet[sid] = this.wet[id];
+          } else {
+            // Preserve smooth negative SDF gradient right next to visited surface
+            const adj = (x>0 && this.visited[id-1]) || (x<GRID_N-1 && this.visited[id+1]) ||
+                        (y>0 && this.visited[id-GRID_N]) || (y<GRID_N-1 && this.visited[id+GRID_N]) ||
+                        (z>0 && this.visited[id-GRID_N2]) || (z<GRID_N-1 && this.visited[id+GRID_N2]);
+            subSolid[sid] = adj ? Math.min(-0.05, this.solid[id]) : -1.0;
+          }
+        }
+      }
+    }
+
+    // Clear grabbed voxels cleanly from main grid
+    for (let i = 0; i < qTail; i++) {
+      const id = this.bfsQueue[i];
+      this.solid[id] = -1.0;
+      this.mat[id] = 0;
+      this.wet[id] = 0;
+    }
+    this.markRegionDirty(minX, minY, minZ, maxX, maxY, maxZ, true, false);
+    this.solidPhysicsDirty = true;
+
+    const invGrab = Mat4.create();
+    Mat4.invert(invGrab, grabWorldMat);
+    const localCenter = Mat4.create();
+    localCenter[12] = cx; localCenter[13] = cy; localCenter[14] = cz;
+    const relMat = Mat4.create();
+    Mat4.multiply(relMat, invGrab, localCenter);
+
+    this.grabbed = {
+      mesh,
+      relMat,
+      currentMat: Mat4.copy(Mat4.create(), localCenter),
+      dominantMat,
+      subSolid, subMat, subWet,
+      sx, sy, sz,
+      origX0: ORIGIN_X + bx0 * VOXEL_SIZE - cx,
+      origY0: ORIGIN_Y + by0 * VOXEL_SIZE - cy,
+      origZ0: ORIGIN_Z + bz0 * VOXEL_SIZE - cz,
+      halfExtX: (sx * 0.5 + 1) * VOXEL_SIZE,
+      halfExtY: (sy * 0.5 + 1) * VOXEL_SIZE,
+      halfExtZ: (sz * 0.5 + 1) * VOXEL_SIZE,
+      localCenterOffX: (ORIGIN_X + (bx0 + bx1) * 0.5 * VOXEL_SIZE) - cx,
+      localCenterOffY: (ORIGIN_Y + (by0 + by1) * 0.5 * VOXEL_SIZE) - cy,
+      localCenterOffZ: (ORIGIN_Z + (bz0 + bz1) * 0.5 * VOXEL_SIZE) - cz
+    };
+    this.audio.playUiTap(340);
+    return true;
+  }
+
+  updateGrabbed(grabWorldMat) {
+    if (!this.grabbed) return;
+    Mat4.multiply(this.grabbed.currentMat, grabWorldMat, this.grabbed.relMat);
+  }
+
+  releaseGrabbed(rasterize = true) {
+    if (!this.grabbed) return;
+    const g = this.grabbed;
+    this.grabbed = null;
+
+    if (rasterize) {
+      const m = g.currentMat;
+      const invM = Mat4.create();
+      Mat4.invert(invM, m);
+
+      // Compute transformed world-space AABB from 8 local bounding-box corners
+      let wMinX = 1e9, wMaxX = -1e9, wMinY = 1e9, wMaxY = -1e9, wMinZ = 1e9, wMaxZ = -1e9;
+      const tmp = [0, 0, 0];
+      for (let cz = -1; cz <= 1; cz += 2) {
+        for (let cy = -1; cy <= 1; cy += 2) {
+          for (let cx = -1; cx <= 1; cx += 2) {
+            Mat4.transformPoint(tmp, m,
+              g.localCenterOffX + cx * g.halfExtX,
+              g.localCenterOffY + cy * g.halfExtY,
+              g.localCenterOffZ + cz * g.halfExtZ
+            );
+            if (tmp[0] < wMinX) wMinX = tmp[0]; if (tmp[0] > wMaxX) wMaxX = tmp[0];
+            if (tmp[1] < wMinY) wMinY = tmp[1]; if (tmp[1] > wMaxY) wMaxY = tmp[1];
+            if (tmp[2] < wMinZ) wMinZ = tmp[2]; if (tmp[2] > wMaxZ) wMaxZ = tmp[2];
+          }
+        }
+      }
+
+      const gx0 = Math.max(1, Math.floor((wMinX - ORIGIN_X) / VOXEL_SIZE));
+      const gx1 = Math.min(GRID_N - 2, Math.ceil((wMaxX - ORIGIN_X) / VOXEL_SIZE));
+      const gy0 = Math.max(1, Math.floor((wMinY - ORIGIN_Y) / VOXEL_SIZE));
+      const gy1 = Math.min(GRID_N - 2, Math.ceil((wMaxY - ORIGIN_Y) / VOXEL_SIZE));
+      const gz0 = Math.max(1, Math.floor((wMinZ - ORIGIN_Z) / VOXEL_SIZE));
+      const gz1 = Math.min(GRID_N - 2, Math.ceil((wMaxZ - ORIGIN_Z) / VOXEL_SIZE));
+
+      const sx = g.sx, sy = g.sy, sz = g.sz, sxy = sx * sy;
+      let bonded = false, wroteAny = false;
+
+      // Inverse-mapped trilinear resampling -> 100% pinhole-free rotated geometry!
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const wz = ORIGIN_Z + gz * VOXEL_SIZE;
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const wy = ORIGIN_Y + gy * VOXEL_SIZE;
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const wx = ORIGIN_X + gx * VOXEL_SIZE;
+            Mat4.transformPoint(tmp, invM, wx, wy, wz);
+            const fx = (tmp[0] - g.origX0) / VOXEL_SIZE;
+            const fy = (tmp[1] - g.origY0) / VOXEL_SIZE;
+            const fz = (tmp[2] - g.origZ0) / VOXEL_SIZE;
+            if (fx < 0 || fx >= sx - 1 || fy < 0 || fy >= sy - 1 || fz < 0 || fz >= sz - 1) continue;
+
+            const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
+            const tx = fx - ix, ty = fy - iy, tz = fz - iz;
+            const i000 = ix + iy * sx + iz * sxy;
+            const d00 = g.subSolid[i000] * (1 - tx) + g.subSolid[i000 + 1] * tx;
+            const d10 = g.subSolid[i000 + sx] * (1 - tx) + g.subSolid[i000 + sx + 1] * tx;
+            const d01 = g.subSolid[i000 + sxy] * (1 - tx) + g.subSolid[i000 + sxy + 1] * tx;
+            const d11 = g.subSolid[i000 + sx + sxy] * (1 - tx) + g.subSolid[i000 + sx + sxy + 1] * tx;
+            const dVal = (d00 * (1 - ty) + d10 * ty) * (1 - tz) + (d01 * (1 - ty) + d11 * ty) * tz;
+
+            if (dVal > -0.75) {
+              const id = this.idx(gx, gy, gz);
+              if (dVal > 0 && this.solid[id] > 0) bonded = true;
+              if (dVal > this.solid[id]) {
+                this.solid[id] = dVal;
+                if (dVal > -0.15) {
+                  const nx = Math.min(sx - 1, Math.max(0, Math.round(fx)));
+                  const ny = Math.min(sy - 1, Math.max(0, Math.round(fy)));
+                  const nz = Math.min(sz - 1, Math.max(0, Math.round(fz)));
+                  const nid = nx + ny * sx + nz * sxy;
+                  const mVal = g.subMat[nid] || g.dominantMat;
+                  this.mat[id] = mVal;
+                  this.wet[id] = g.subWet[nid];
+                }
+                if (dVal > 0 && this.water[id] > 0) this.displaceWaterAt(gx, gy, gz);
+                wroteAny = true;
+              }
+            }
+          }
+        }
+      }
+      if (wroteAny) {
+        this.markRegionDirty(gx0, gy0, gz0, gx1, gy1, gz1, true, false);
+        this.solidPhysicsDirty = true;
+        if (bonded) this.audio.playImpact(g.dominantMat, 0.55);
+      }
+    }
+    if (g.mesh && g.mesh.vbo) {
+      this.gl.deleteBuffer(g.mesh.vbo);
+      this.gl.deleteVertexArray(g.mesh.vao);
+    }
+  }
+
+  // ---- REALISTIC NON-STICKING FLUID DYNAMICS (CELLULAR PRESSURE SOLVER) ----
+  stepFluid(dt) {
+    if (this.freezeTime) {
+      this.waterFlowEnergy *= 0.85;
+      return;
+    }
+
+    // Fast skip if zero water anywhere
+    let anyWater = false;
+    for (let i = 0; i < 8; i++) {
+      if (this.octTopWater[i]) { anyWater = true; break; }
+    }
+    if (!anyWater) {
+      // Also check waterDirty in case water was just poured this frame
+      for (let i = 0; i < CHUNK_COUNT; i++) {
+        if (this.waterDirty[i]) { anyWater = true; break; }
+      }
+    }
+    if (!anyWater) {
+      this.activeWaterCells = 0;
+      this.waterFlowEnergy = 0;
+      return;
+    }
+
+    const water = this.water;
+    const next = this.waterNext;
+    const vel = this.waterVel;
+    const solid = this.solid;
+    const mat = this.mat;
+    const wet = this.wet;
+
+    next.set(water);
+    let flowEnergy = 0;
+    let activeCount = 0;
+    const gravOn = this.gravityEnabled;
+    const wetStep = Math.max(1, Math.round(dt * 180));
+
+    // Iterate active or dirty chunks (+ 1-chunk halo for outflow)
+    for (let cz = 0; cz < 8; cz++) {
+      for (let cy = 0; cy < 8; cy++) {
+        for (let cx = 0; cx < 8; cx++) {
+          const ci = cx + (cy << 3) + (cz << 6);
+          if (!this.chunkHasWater[ci] && !this.waterDirty[ci]) {
+            // Quick check if neighbor chunk above or beside has water
+            const hasAbove = cy < 7 && this.chunkHasWater[ci + 8];
+            if (!hasAbove) continue;
+          }
+
+          const xStart = Math.max(1, cx * 8), xEnd = Math.min(GRID_N - 2, cx * 8 + 7);
+          const yStart = Math.max(1, cy * 8), yEnd = Math.min(GRID_N - 2, cy * 8 + 7);
+          const zStart = Math.max(1, cz * 8), zEnd = Math.min(GRID_N - 2, cz * 8 + 7);
+          let chunkChanged = false;
+
+          for (let z = zStart; z <= zEnd; z++) {
+            const zOff = z * GRID_N2;
+            for (let y = yStart; y <= yEnd; y++) {
+              const yzOff = y * GRID_N + zOff;
+              for (let x = xStart; x <= xEnd; x++) {
+                const id = x + yzOff;
+                let m = water[id];
+                if (m <= 0.002) {
+                  vel[id] *= 0.8;
+                  continue;
+                }
+                if (solid[id] > 0) {
+                  next[id] = 0;
+                  chunkChanged = true;
+                  continue;
+                }
+                activeCount++;
+
+                // Wet adjacent clay & stone surfaces on contact!
+                if (m > 0.05) {
+                  const nbrs = [id-1, id+1, id-GRID_N, id+GRID_N, id-GRID_N2, id+GRID_N2];
+                  for (let k = 0; k < 6; k++) {
+                    const nid = nbrs[k];
+                    if (solid[nid] > 0) {
+                      const nm = mat[nid];
+                      if (nm === MAT_CLAY || nm === MAT_CLAYG || nm === MAT_STONE) {
+                        const prevW = wet[nid];
+                        if (prevW < 252) {
+                          const nw = Math.min(255, prevW + wetStep);
+                          wet[nid] = nw;
+                          // Only re-mesh solid chunk when wetness crosses visual buckets
+                          if ((prevW >> 4) !== (nw >> 4)) {
+                            const nz = (nid / GRID_N2) | 0;
+                            const nrem = nid - nz * GRID_N2;
+                            const ny = (nrem / GRID_N) | 0;
+                            const nx = nrem - ny * GRID_N;
+                            this.markSolidDirtyVoxel(nx, ny, nz);
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+
+                // Drain smoothly off the active edges of the resizable workbench (0.8m / 1.2m / 1.6m)
+                if (x <= 1 || x >= GRID_N - 2 || z <= 1 || z >= GRID_N - 2 || !this.isOnBench(x, z)) {
+                  const drain = m * 0.45;
+                  next[id] -= drain;
+                  flowEnergy += drain * 1.6;
+                  chunkChanged = true;
+                  continue;
+                }
+
+                let remaining = m;
+
+                if (gravOn) {
+                  // 1. Direct downward flow under gravity (zero adhesion!)
+                  if (y > 1) {
+                    const below = id - GRID_N;
+                    if (solid[below] <= 0) {
+                      const belowM = water[below];
+                      const cap = MAX_WATER + 0.035;
+                      if (belowM < cap) {
+                        const flow = Math.min(remaining, (cap - belowM) * 0.92);
+                        if (flow > 0.001) {
+                          next[id] -= flow;
+                          next[below] += flow;
+                          vel[below] = Math.min(2.5, vel[below] + flow * 1.7);
+                          remaining -= flow;
+                          flowEnergy += flow * 1.9;
+                          chunkChanged = true;
+                          if (y === yStart) this.markWaterDirtyVoxel(x, y - 1, z);
+                        }
+                      }
+                    } else if (remaining > 0.015) {
+                      // 2. Slide rapidly off sloped solid surfaces (diagonal down)
+                      const diagOffsets = [-1, 1, -GRID_N2, GRID_N2];
+                      let openMask = 0, openCount = 0;
+                      for (let k = 0; k < 4; k++) {
+                        const side = id + diagOffsets[k];
+                        const diagDown = side - GRID_N;
+                        if (solid[side] <= 0 && solid[diagDown] <= 0 && water[diagDown] < MAX_WATER) {
+                          openMask |= (1 << k);
+                          openCount++;
+                        }
+                      }
+                      if (openCount > 0) {
+                        const slideTotal = Math.min(remaining * 0.72, 0.55);
+                        const perSide = slideTotal / openCount;
+                        for (let k = 0; k < 4; k++) {
+                          if (openMask & (1 << k)) {
+                            const dd = id + diagOffsets[k] - GRID_N;
+                            next[id] -= perSide;
+                            next[dd] += perSide;
+                            vel[dd] = Math.min(2.5, vel[dd] + perSide * 1.4);
+                          }
+                        }
+                        remaining -= slideTotal;
+                        flowEnergy += slideTotal * 1.3;
+                        chunkChanged = true;
+                        this.markWaterDirtyVoxel(x, y - 1, z);
+                      }
+                    }
+                  }
+
+                  // 3. Symmetric horizontal spreading & leveling inside bowls/channels
+                  if (remaining > 0.008) {
+                    const hOff = [-1, 1, -GRID_N2, GRID_N2];
+                    let totalOut = 0;
+                    const outFlows = [0, 0, 0, 0];
+                    for (let k = 0; k < 4; k++) {
+                      const nid = id + hOff[k];
+                      if (solid[nid] <= 0) {
+                        const diff = remaining - water[nid];
+                        if (diff > 0.004) {
+                          const f = diff * 0.24;
+                          outFlows[k] = f;
+                          totalOut += f;
+                        }
+                      }
+                    }
+                    if (totalOut > 0.001) {
+                      const scale = totalOut > remaining * 0.85 ? (remaining * 0.85) / totalOut : 1.0;
+                      for (let k = 0; k < 4; k++) {
+                        const f = outFlows[k] * scale;
+                        if (f > 0.0005) {
+                          const nid = id + hOff[k];
+                          next[id] -= f;
+                          next[nid] += f;
+                          vel[nid] = Math.min(2.2, vel[nid] + f * 1.15);
+                          flowEnergy += f * 0.85;
+                          chunkChanged = true;
+                        }
+                      }
+                      remaining -= totalOut * scale;
+                      if (x === xStart || x === xEnd || z === zStart || z === zEnd) {
+                        this.markWaterDirtyVoxel(x, y, z);
+                      }
+                    }
+                  }
+
+                  // 4. Hydrostatic upward pressure (allows bowls/dams to fill & overflow smoothly)
+                  if (remaining > MAX_WATER && y < GRID_N - 2) {
+                    const above = id + GRID_N;
+                    if (solid[above] <= 0) {
+                      const excess = (remaining - MAX_WATER) * 0.65;
+                      next[id] -= excess;
+                      next[above] += excess;
+                      vel[above] = Math.min(2.0, vel[above] + excess * 0.8);
+                      flowEnergy += excess;
+                      chunkChanged = true;
+                      if (y === yEnd) this.markWaterDirtyVoxel(x, y + 1, z);
+                    }
+                  }
+                } else {
+                  // Zero-G gentle surface-tension cohesion!
+                  vel[id] *= 0.92;
+                }
+
+                // Gentle velocity decay
+                vel[id] *= 0.86;
+                // Clean micro-film dissipation on open flat surfaces
+                if (next[id] < 0.0035) { next[id] = 0; chunkChanged = true; }
+              }
+            }
+          }
+
+          if (chunkChanged) {
+            this.waterDirty[ci] = 1;
+            if (cy > 0) this.waterDirty[ci - 8] = 1;
+          }
+        }
+      }
+    }
+
+    // Swap buffers
+    this.water = next;
+    this.waterNext = water;
+    this.activeWaterCells = activeCount;
+    this.waterFlowEnergy = this.waterFlowEnergy * 0.65 + flowEnergy * 0.35;
+    this.audio.feedWaterFlow(this.waterFlowEnergy);
+  }
+
+  // ---- INCREMENTAL MARCHING CUBES CHUNK MESHER ----
+  remeshDirtyChunks(maxSolidBudget = 24, maxWaterBudget = 24) {
+    let sDone = 0, wDone = 0;
+    for (let ci = 0; ci < CHUNK_COUNT && sDone < maxSolidBudget; ci++) {
+      if (this.solidDirty[ci]) {
+        this.solidDirty[ci] = 0;
+        this.meshSolidChunk(ci);
+        sDone++;
+      }
+    }
+    for (let ci = 0; ci < CHUNK_COUNT && wDone < maxWaterBudget; ci++) {
+      if (this.waterDirty[ci]) {
+        this.waterDirty[ci] = 0;
+        this.meshWaterChunk(ci);
+        wDone++;
+      }
+    }
+  }
+
+  meshSolidChunk(ci) {
+    const cx = ci & 7, cy = (ci >> 3) & 7, cz = (ci >> 6) & 7;
+    const x0 = cx * CHUNK_SIZE, y0 = cy * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+    const out = this.scratchSolid;
+    const solid = this.solid;
+    const mat = this.mat;
+    const wet = this.wet;
+    const edgePos = this.edgePos;
+    const edgeNorm = this.edgeNorm;
+    const edgeW0 = this.edgeW0;
+    const edgeExtra = this.edgeExtra;
+    const edges = MC.edges;
+    const triTable = MC.triTable;
+
+    let vCount = 0;
+    const vals = new Float32Array(8);
+    const ids = new Int32Array(8);
+
+    for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+      const z = z0 + lz;
+      const zOff = z * GRID_N2;
+      for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+        const y = y0 + ly;
+        const yzOff = y * GRID_N + zOff;
+        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+          const x = x0 + lx;
+          const i0 = x + yzOff;
+          ids[0] = i0;
+          ids[1] = i0 + 1;
+          ids[2] = i0 + GRID_N;
+          ids[3] = i0 + GRID_N + 1;
+          ids[4] = i0 + GRID_N2;
+          ids[5] = i0 + GRID_N2 + 1;
+          ids[6] = i0 + GRID_N + GRID_N2;
+          ids[7] = i0 + GRID_N + GRID_N2 + 1;
+
+          let mask = 0;
+          for (let c = 0; c < 8; c++) {
+            const v = solid[ids[c]];
+            vals[c] = v;
+            if (v > 0) mask |= (1 << c);
+          }
+          if (mask === 0 || mask === 255) continue;
+
+          const tris = triTable[mask];
+          if (tris.length === 0) continue;
+
+          // Compute material weights & seam highlight once for the cell's 8 corners
+          let hasIron = false, hasOther = false;
+          for (let c = 0; c < 8; c++) {
+            if (vals[c] > -0.25) {
+              const m = mat[ids[c]];
+              if (m === MAT_IRON) hasIron = true;
+              else if (m !== 0) hasOther = true;
+            }
+          }
+          const seam = (hasIron && hasOther) ? 1.0 : 0.0;
+
+          // Compute edge vertices only for edges referenced by tris
+          let usedEdges = 0;
+          for (let t = 0; t < tris.length; t++) usedEdges |= (1 << tris[t]);
+
+          for (let e = 0; e < 12; e++) {
+            if (!(usedEdges & (1 << e))) continue;
+            const ca = edges[e][0], cb = edges[e][1];
+            const va = vals[ca], vb = vals[cb];
+            const denom = va - vb;
+            const frac = Math.abs(denom) > 1e-6 ? va / denom : 0.5;
+
+            const ax = x + (ca & 1), ay = y + ((ca >> 1) & 1), az = z + ((ca >> 2) & 1);
+            const bx = x + (cb & 1), by = y + ((cb >> 1) & 1), bz = z + ((cb >> 2) & 1);
+            const px = ax + frac * (bx - ax);
+            const py = ay + frac * (by - ay);
+            const pz = az + frac * (bz - az);
+
+            const ep = e * 3;
+            edgePos[ep]     = ORIGIN_X + px * VOXEL_SIZE;
+            edgePos[ep + 1] = ORIGIN_Y + py * VOXEL_SIZE;
+            edgePos[ep + 2] = ORIGIN_Z + pz * VOXEL_SIZE;
+
+            // Smooth central-difference gradient normal interpolated along edge
+            const ia = ids[ca], ib = ids[cb];
+            const gax = (ax > 0 && ax < GRID_N-1) ? solid[ia - 1] - solid[ia + 1] : 0;
+            const gay = (ay > 0 && ay < GRID_N-1) ? solid[ia - GRID_N] - solid[ia + GRID_N] : 0;
+            const gaz = (az > 0 && az < GRID_N-1) ? solid[ia - GRID_N2] - solid[ia + GRID_N2] : 0;
+
+            const gbx = (bx > 0 && bx < GRID_N-1) ? solid[ib - 1] - solid[ib + 1] : 0;
+            const gby = (by > 0 && by < GRID_N-1) ? solid[ib - GRID_N] - solid[ib + GRID_N] : 0;
+            const gbz = (bz > 0 && bz < GRID_N-1) ? solid[ib - GRID_N2] - solid[ib + GRID_N2] : 0;
+
+            let nx = gax + frac * (gbx - gax);
+            let ny = gay + frac * (gby - gay);
+            let nz = gaz + frac * (gbz - gaz);
+            const nlen = Math.hypot(nx, ny, nz) || 1;
+            edgeNorm[ep] = nx / nlen; edgeNorm[ep + 1] = ny / nlen; edgeNorm[ep + 2] = nz / nlen;
+
+            // Material weight vector (Terracotta, GreyClay, Stone, Iron)
+            const ma = mat[ia], mb = mat[ib];
+            const wa = va > 0 ? 1.0 : 0.0, wb = vb > 0 ? 1.0 : 0.0;
+            let w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+            if (ma === MAT_CLAY) w0 += wa; else if (ma === MAT_CLAYG) w1 += wa;
+            else if (ma === MAT_STONE) w2 += wa; else if (ma === MAT_IRON) w3 += wa;
+            if (mb === MAT_CLAY) w0 += wb; else if (mb === MAT_CLAYG) w1 += wb;
+            else if (mb === MAT_STONE) w2 += wb; else if (mb === MAT_IRON) w3 += wb;
+            // Fallback if neither corner had mat set
+            const wSum = w0 + w1 + w2 + w3;
+            const ew = e * 4;
+            if (wSum > 0) {
+              const inv = 1.0 / wSum;
+              edgeW0[ew] = w0 * inv; edgeW0[ew+1] = w1 * inv;
+              edgeW0[ew+2] = w2 * inv; edgeW0[ew+3] = w3 * inv;
+            } else {
+              edgeW0[ew] = 1; edgeW0[ew+1] = 0; edgeW0[ew+2] = 0; edgeW0[ew+3] = 0;
+            }
+
+            // Wetness & iron weld seam
+            const wVal = (va > 0 ? wet[ia] : wet[ib]) / 255.0;
+            edgeExtra[e * 2] = wVal;
+            edgeExtra[e * 2 + 1] = seam;
+          }
+
+          // Emit triangles
+          for (let t = 0; t < tris.length; t += 3) {
+            if (vCount + 3 > 8192) break;
+            const e0 = tris[t], e1 = tris[t + 1], e2 = tris[t + 2];
+            // Compute crisp face normal for Stone faceting blend
+            const p0x = edgePos[e0*3], p0y = edgePos[e0*3+1], p0z = edgePos[e0*3+2];
+            const p1x = edgePos[e1*3], p1y = edgePos[e1*3+1], p1z = edgePos[e1*3+2];
+            const p2x = edgePos[e2*3], p2y = edgePos[e2*3+1], p2z = edgePos[e2*3+2];
+            const ux = p1x - p0x, uy = p1y - p0y, uz = p1z - p0z;
+            const vx = p2x - p0x, vy = p2y - p0y, vz = p2z - p0z;
+            let fnx = uy*vz - uz*vy, fny = uz*vx - ux*vz, fnz = ux*vy - uy*vx;
+            const fl = Math.hypot(fnx, fny, fnz) || 1;
+            fnx /= fl; fny /= fl; fnz /= fl;
+
+            const triEdges = [e0, e1, e2];
+            for (let k = 0; k < 3; k++) {
+              const ek = triEdges[k];
+              const o = vCount * 12;
+              const ep = ek * 3, ew = ek * 4, ex = ek * 2;
+              out[o]     = edgePos[ep];
+              out[o + 1] = edgePos[ep + 1];
+              out[o + 2] = edgePos[ep + 2];
+              // Blend chiseled facet normal when material is Stone
+              const stoneW = edgeW0[ew + 2] * 0.34;
+              let nx = edgeNorm[ep] * (1 - stoneW) + fnx * stoneW;
+              let ny = edgeNorm[ep + 1] * (1 - stoneW) + fny * stoneW;
+              let nz = edgeNorm[ep + 2] * (1 - stoneW) + fnz * stoneW;
+              const nl = Math.hypot(nx, ny, nz) || 1;
+              out[o + 3] = nx / nl;
+              out[o + 4] = ny / nl;
+              out[o + 5] = nz / nl;
+              out[o + 6] = edgeW0[ew];
+              out[o + 7] = edgeW0[ew + 1];
+              out[o + 8] = edgeW0[ew + 2];
+              out[o + 9] = edgeW0[ew + 3];
+              out[o + 10] = edgeExtra[ex];
+              out[o + 11] = edgeExtra[ex + 1];
+              vCount++;
+            }
+          }
+        }
+      }
+    }
+
+    this.uploadChunkMesh(this.solidChunks[ci], out, vCount, 12, false);
+    this.updateOctreeFlags(ci, false, vCount > 0);
+  }
+
+  meshWaterChunk(ci) {
+    const cx = ci & 7, cy = (ci >> 3) & 7, cz = (ci >> 6) & 7;
+    const x0 = cx * CHUNK_SIZE, y0 = cy * CHUNK_SIZE, z0 = cz * CHUNK_SIZE;
+    const out = this.scratchWater;
+    const water = this.water;
+    const vel = this.waterVel;
+    const edgePos = this.edgePos;
+    const edgeNorm = this.edgeNorm;
+    const edgeExtra = this.edgeExtra;
+    const edges = MC.edges;
+    const triTable = MC.triTable;
+
+    let vCount = 0;
+    const vals = new Float32Array(8);
+    const ids = new Int32Array(8);
+
+    for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+      const z = z0 + lz;
+      const zOff = z * GRID_N2;
+      for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+        const y = y0 + ly;
+        const yzOff = y * GRID_N + zOff;
+        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+          const x = x0 + lx;
+          const i0 = x + yzOff;
+          ids[0] = i0;
+          ids[1] = i0 + 1;
+          ids[2] = i0 + GRID_N;
+          ids[3] = i0 + GRID_N + 1;
+          ids[4] = i0 + GRID_N2;
+          ids[5] = i0 + GRID_N2 + 1;
+          ids[6] = i0 + GRID_N + GRID_N2;
+          ids[7] = i0 + GRID_N + GRID_N2 + 1;
+
+          let mask = 0;
+          for (let c = 0; c < 8; c++) {
+            const v = water[ids[c]] - WATER_ISO;
+            vals[c] = v;
+            if (v > 0) mask |= (1 << c);
+          }
+          if (mask === 0 || mask === 255) continue;
+
+          const tris = triTable[mask];
+          if (tris.length === 0) continue;
+
+          let usedEdges = 0;
+          for (let t = 0; t < tris.length; t++) usedEdges |= (1 << tris[t]);
+
+          for (let e = 0; e < 12; e++) {
+            if (!(usedEdges & (1 << e))) continue;
+            const ca = edges[e][0], cb = edges[e][1];
+            const va = vals[ca], vb = vals[cb];
+            const denom = va - vb;
+            const frac = Math.abs(denom) > 1e-6 ? va / denom : 0.5;
+
+            const ax = x + (ca & 1), ay = y + ((ca >> 1) & 1), az = z + ((ca >> 2) & 1);
+            const bx = x + (cb & 1), by = y + ((cb >> 1) & 1), bz = z + ((cb >> 2) & 1);
+            const px = ax + frac * (bx - ax);
+            const py = ay + frac * (by - ay);
+            const pz = az + frac * (bz - az);
+
+            const ep = e * 3;
+            edgePos[ep]     = ORIGIN_X + px * VOXEL_SIZE;
+            edgePos[ep + 1] = ORIGIN_Y + py * VOXEL_SIZE;
+            edgePos[ep + 2] = ORIGIN_Z + pz * VOXEL_SIZE;
+
+            const ia = ids[ca], ib = ids[cb];
+            const gax = (ax > 0 && ax < GRID_N-1) ? water[ia - 1] - water[ia + 1] : 0;
+            const gay = (ay > 0 && ay < GRID_N-1) ? water[ia - GRID_N] - water[ia + GRID_N] : 0;
+            const gaz = (az > 0 && az < GRID_N-1) ? water[ia - GRID_N2] - water[ia + GRID_N2] : 0;
+
+            const gbx = (bx > 0 && bx < GRID_N-1) ? water[ib - 1] - water[ib + 1] : 0;
+            const gby = (by > 0 && by < GRID_N-1) ? water[ib - GRID_N] - water[ib + GRID_N] : 0;
+            const gbz = (bz > 0 && bz < GRID_N-1) ? water[ib - GRID_N2] - water[ib + GRID_N2] : 0;
+
+            let nx = gax + frac * (gbx - gax);
+            let ny = gay + frac * (gby - gay);
+            let nz = gaz + frac * (gbz - gaz);
+            const nlen = Math.hypot(nx, ny, nz) || 1;
+            edgeNorm[ep] = nx / nlen; edgeNorm[ep + 1] = ny / nlen; edgeNorm[ep + 2] = nz / nlen;
+
+            const vSpeed = Math.max(vel[ia], vel[ib]);
+            const depth = Math.max(water[ia], water[ib]);
+            edgeExtra[e * 2] = Math.min(1.0, vSpeed * 0.62);
+            edgeExtra[e * 2 + 1] = Math.min(1.0, depth);
+          }
+
+          for (let t = 0; t < tris.length; t++) {
+            if (vCount >= 8192) break;
+            const ek = tris[t];
+            const o = vCount * 8;
+            const ep = ek * 3, ex = ek * 2;
+            out[o]     = edgePos[ep];
+            out[o + 1] = edgePos[ep + 1];
+            out[o + 2] = edgePos[ep + 2];
+            out[o + 3] = edgeNorm[ep];
+            out[o + 4] = edgeNorm[ep + 1];
+            out[o + 5] = edgeNorm[ep + 2];
+            out[o + 6] = edgeExtra[ex];
+            out[o + 7] = edgeExtra[ex + 1];
+            vCount++;
+          }
+        }
+      }
+    }
+
+    this.uploadChunkMesh(this.waterChunks[ci], out, vCount, 8, true);
+    this.updateOctreeFlags(ci, true, vCount > 0);
+  }
+
+  // Build standalone mesh for a grabbed solid cluster centered at (cx, cy, cz)
+  buildSubMesh(minX, minY, minZ, maxX, maxY, maxZ, maskArr, cx, cy, cz) {
+    const verts = [];
+    const solid = this.solid, mat = this.mat, wet = this.wet;
+    const edges = MC.edges, triTable = MC.triTable;
+    const x0 = Math.max(0, minX - 1), x1 = Math.min(GRID_N - 2, maxX);
+    const y0 = Math.max(0, minY - 1), y1 = Math.min(GRID_N - 2, maxY);
+    const z0 = Math.max(0, minZ - 1), z1 = Math.min(GRID_N - 2, maxZ);
+    const vals = new Float32Array(8);
+    const ids = new Int32Array(8);
+
+    for (let z = z0; z <= z1; z++) {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i0 = this.idx(x, y, z);
+          ids[0]=i0; ids[1]=i0+1; ids[2]=i0+GRID_N; ids[3]=i0+GRID_N+1;
+          ids[4]=i0+GRID_N2; ids[5]=i0+GRID_N2+1; ids[6]=i0+GRID_N+GRID_N2; ids[7]=i0+GRID_N+GRID_N2+1;
+          let mask = 0;
+          for (let c = 0; c < 8; c++) {
+            const v = maskArr[ids[c]] ? solid[ids[c]] : -1.0;
+            vals[c] = v;
+            if (v > 0) mask |= (1 << c);
+          }
+          if (mask === 0 || mask === 255) continue;
+          const tris = triTable[mask];
+          for (let t = 0; t < tris.length; t++) {
+            const e = tris[t];
+            const ca = edges[e][0], cb = edges[e][1];
+            const va = vals[ca], vb = vals[cb];
+            const f = Math.abs(va - vb) > 1e-6 ? va / (va - vb) : 0.5;
+            const ax = x + (ca&1), ay = y + ((ca>>1)&1), az = z + ((ca>>2)&1);
+            const bx = x + (cb&1), by = y + ((cb>>1)&1), bz = z + ((cb>>2)&1);
+            const px = ORIGIN_X + (ax + f*(bx-ax))*VOXEL_SIZE - cx;
+            const py = ORIGIN_Y + (ay + f*(by-ay))*VOXEL_SIZE - cy;
+            const pz = ORIGIN_Z + (az + f*(bz-az))*VOXEL_SIZE - cz;
+            const ia = va > 0 ? ids[ca] : ids[cb];
+            const m = mat[ia];
+            const w0 = m === MAT_CLAY ? 1 : 0, w1 = m === MAT_CLAYG ? 1 : 0;
+            const w2 = m === MAT_STONE ? 1 : 0, w3 = m === MAT_IRON ? 1 : 0;
+            let nx = solid[ia-1] - solid[ia+1], ny = solid[ia-GRID_N] - solid[ia+GRID_N], nz = solid[ia-GRID_N2] - solid[ia+GRID_N2];
+            const nl = Math.hypot(nx, ny, nz) || 1;
+            verts.push(px, py, pz, nx/nl, ny/nl, nz/nl, w0, w1, w2, w3, wet[ia]/255, 0.35);
+          }
+        }
+      }
+    }
+    const chunk = { vao: null, vbo: null, count: 0, cap: 0 };
+    const arr = new Float32Array(verts);
+    this.uploadChunkMesh(chunk, arr, verts.length / 12, 12, false);
+    return chunk;
+  }
+
+  uploadChunkMesh(chunk, floatData, vCount, strideFloats, isWater) {
+    const gl = this.gl;
+    chunk.count = vCount;
+    if (vCount === 0) return;
+
+    if (!chunk.vao) {
+      chunk.vao = gl.createVertexArray();
+      chunk.vbo = gl.createBuffer();
+      gl.bindVertexArray(chunk.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, chunk.vbo);
+      const stride = strideFloats * 4;
+      // aPos (loc 0), aNorm (loc 1)
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+      if (!isWater) {
+        // aMatW (loc 2, vec4), aExtra (loc 3, vec2)
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 24);
+        gl.enableVertexAttribArray(3);
+        gl.vertexAttribPointer(3, 2, gl.FLOAT, false, stride, 40);
+      } else {
+        // aFoamDepth (loc 2, vec2)
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 2, gl.FLOAT, false, stride, 24);
+      }
+      gl.bindVertexArray(null);
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, chunk.vbo);
+    const view = floatData.subarray(0, vCount * strideFloats);
+    if (vCount > chunk.cap) {
+      chunk.cap = Math.max(vCount, Math.ceil(vCount * 1.35));
+      gl.bufferData(gl.ARRAY_BUFFER, chunk.cap * strideFloats * 4, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, view);
+  }
+
+  // Accurate DDA/Step Raymarch against solid SDF & workbench top plane (y = 0.90)
+  raycast(ro, rd, maxDist = 5.5) {
+    let bestT = maxDist;
+    let hitType = 0; // 0=none, 1=solid, 2=workbench
+    const hitPos = [0, 0, 0];
+    const hitNorm = [0, 1, 0];
+
+    // 1. Intersect resizable workbench top slab y = BENCH_Y within [-benchHalf, +benchHalf]
+    if (Math.abs(rd[1]) > 1e-5) {
+      const tPlane = (BENCH_Y - ro[1]) / rd[1];
+      if (tPlane > 0.05 && tPlane < bestT) {
+        const px = ro[0] + rd[0] * tPlane;
+        const pz = ro[2] + rd[2] * tPlane;
+        if (Math.abs(px) <= this.benchHalf && Math.abs(pz) <= this.benchHalf) {
+          bestT = tPlane;
+          hitType = 2;
+          hitPos[0] = px; hitPos[1] = BENCH_Y; hitPos[2] = pz;
+        }
+      }
+    }
+
+    // 2. Raymarch against voxel AABB
+    const minX = ORIGIN_X, maxX = ORIGIN_X + MAX_BENCH_SIZE;
+    const minY = ORIGIN_Y, maxY = ORIGIN_Y + MAX_BENCH_SIZE;
+    const minZ = ORIGIN_Z, maxZ = ORIGIN_Z + MAX_BENCH_SIZE;
+    let tmin = 0.05, tmax = bestT;
+    const bounds = [[minX, maxX, ro[0], rd[0]], [minY, maxY, ro[1], rd[1]], [minZ, maxZ, ro[2], rd[2]]];
+    for (let i = 0; i < 3; i++) {
+      const [b0, b1, o, d] = bounds[i];
+      if (Math.abs(d) < 1e-7) {
+        if (o < b0 || o > b1) return hitType ? { hitType, t: bestT, pos: hitPos, norm: hitNorm } : null;
+      } else {
+        let t1 = (b0 - o) / d, t2 = (b1 - o) / d;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return hitType ? { hitType, t: bestT, pos: hitPos, norm: hitNorm } : null;
+      }
+    }
+
+    const step = VOXEL_SIZE * 0.55;
+    for (let t = tmin; t < tmax; t += step) {
+      const px = ro[0] + rd[0] * t;
+      const py = ro[1] + rd[1] * t;
+      const pz = ro[2] + rd[2] * t;
+      const gx = Math.round((px - ORIGIN_X) / VOXEL_SIZE);
+      const gy = Math.round((py - ORIGIN_Y) / VOXEL_SIZE);
+      const gz = Math.round((pz - ORIGIN_Z) / VOXEL_SIZE);
+      if (gx > 0 && gx < GRID_N - 1 && gy > 0 && gy < GRID_N - 1 && gz > 0 && gz < GRID_N - 1) {
+        const id = this.idx(gx, gy, gz);
+        if (this.solid[id] > 0) {
+          hitType = 1;
+          bestT = t;
+          hitPos[0] = px; hitPos[1] = py; hitPos[2] = pz;
+          let nx = this.solid[id-1] - this.solid[id+1];
+          let ny = this.solid[id-GRID_N] - this.solid[id+GRID_N];
+          let nz = this.solid[id-GRID_N2] - this.solid[id+GRID_N2];
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          hitNorm[0] = nx / nl; hitNorm[1] = ny / nl; hitNorm[2] = nz / nl;
+          break;
+        }
+      }
+    }
+
+    return hitType ? { hitType, t: bestT, pos: hitPos, norm: hitNorm } : null;
+  }
+}
+
+// ============================================================================
+// 5. PROCEDURAL WEBGL2 SHADERS & SUNLIT ARTISAN STUDIO RENDERER
+// ============================================================================
+const COMMON_LIGHTING_GLSL = `
+// Analytical sunlit minimalist artisan studio IBL + softboxes
+vec3 studioEnv(vec3 R, float rough) {
+  float y = R.y;
+  // Warm plaster walls + cool overhead skylight + warm oak floor bounce
+  vec3 floorCol = vec3(0.32, 0.23, 0.16);
+  vec3 wallCol  = vec3(0.76, 0.69, 0.60);
+  vec3 skyCol   = vec3(0.74, 0.86, 0.99);
+  vec3 env = mix(wallCol, skyCol, smoothstep(0.0, 0.72, y));
+  env = mix(floorCol, env, smoothstep(-0.35, 0.12, y));
+
+  // Overhead warm skylight softbox reflection
+  float skyBox = smoothstep(0.70 - rough * 0.45, 0.96, y) *
+                 smoothstep(0.65, 0.0, abs(R.x)) * smoothstep(0.65, 0.0, abs(R.z));
+  env += vec3(1.15, 1.12, 1.05) * skyBox * (1.2 - rough * 0.7);
+
+  // Sunlit studio side window softbox (-X, +Y, +Z)
+  vec3 winDir = normalize(vec3(-0.78, 0.42, 0.46));
+  float winSpot = pow(max(dot(R, winDir), 0.0), mix(42.0, 4.0, rough));
+  env += vec3(1.35, 1.18, 0.95) * winSpot * (1.1 - rough * 0.65);
+
+  // Warm artisan rim light (+X, +Y, -Z)
+  vec3 rimDir = normalize(vec3(0.72, 0.48, -0.50));
+  float rimSpot = pow(max(dot(R, rimDir), 0.0), mix(26.0, 3.0, rough));
+  env += vec3(1.05, 0.76, 0.50) * rimSpot * 0.65;
+  return env;
+}
+
+vec3 acesToneMap(vec3 x) {
+  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash31(i), hash31(i+vec3(1,0,0)), f.x),
+        mix(hash31(i+vec3(0,1,0)), hash31(i+vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash31(i+vec3(0,0,1)), hash31(i+vec3(1,0,1)), f.x),
+        mix(hash31(i+vec3(0,1,1)), hash31(i+vec3(1,1,1)), f.x), f.y), f.z
+  );
+}
+
+float fbm3(vec3 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += a * noise3(p);
+    p = p * 2.03 + vec3(17.1, 31.7, 11.3);
+    a *= 0.5;
+  }
+  return v;
+}
+
+// Fast 3D Voronoi cellular distance for chiseled granite speckles
+float voronoi3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  float md = 1.0;
+  for (int z = -1; z <= 1; z++) {
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec3 g = vec3(float(x), float(y), float(z));
+        vec3 o = vec3(hash31(i+g), hash31(i+g+19.1), hash31(i+g+47.3));
+        vec3 r = g + o - f;
+        md = min(md, dot(r, r));
+      }
+    }
+  }
+  return sqrt(md);
+}
+`;
+
+const SOLID_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec4 aMatW;
+layout(location=3) in vec2 aExtra;
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+out vec3 vWorldPos;
+out vec3 vLocalPos;
+out vec3 vNorm;
+out vec4 vMatW;
+out vec2 vExtra;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vLocalPos = aPos;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  vMatW = aMatW;
+  vExtra = aExtra;
+  gl_Position = uViewProj * wp;
+}`;
+
+const SOLID_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec4 vMatW;
+in vec2 vExtra;
+uniform vec3 uCamPos;
+out vec4 fragColor;
+${COMMON_LIGHTING_GLSL}
+
+void main() {
+  vec3 N = normalize(vNorm);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 p = vLocalPos;
+
+  // Normalize material weights
+  vec4 mw = max(vMatW, 0.0);
+  float wSum = mw.x + mw.y + mw.z + mw.w + 1e-5;
+  mw /= wSum;
+  float clayW  = mw.x + mw.y;
+  float stoneW = mw.z;
+  float ironW  = mw.w;
+  float wetness = clamp(vExtra.x, 0.0, 1.0);
+  float seam    = clamp(vExtra.y, 0.0, 1.0);
+
+  // ---- 1. CLAY (Terracotta + Natural Grey) ----
+  float clayGrain = fbm3(p * 34.0);
+  float fingerRidge = sin(p.x * 160.0 + clayGrain * 6.5) * cos(p.y * 140.0 + p.z * 110.0) * 0.5 + 0.5;
+  vec3 terraCol = mix(vec3(0.56, 0.24, 0.13), vec3(0.74, 0.36, 0.21), clayGrain * 0.75 + fingerRidge * 0.25);
+  vec3 greyCol  = mix(vec3(0.42, 0.40, 0.38), vec3(0.58, 0.56, 0.53), clayGrain * 0.75 + fingerRidge * 0.25);
+  float claySplit = mw.y / max(clayW, 1e-4);
+  vec3 clayAlbedo = mix(terraCol, greyCol, claySplit);
+  // Wet clay physically darkens porous albedo & lowers roughness 0.78 -> 0.25
+  clayAlbedo *= mix(1.0, 0.56, wetness);
+  float clayRough = mix(0.78, 0.25, wetness);
+
+  // ---- 2. STONE (Chiseled Granite / Basalt) ----
+  float vor = voronoi3(p * 26.0);
+  float gran = fbm3(p * 52.0);
+  float speckle = smoothstep(0.68, 0.90, noise3(p * 110.0));
+  vec3 stoneAlbedo = mix(vec3(0.27, 0.29, 0.31), vec3(0.52, 0.54, 0.56), gran * 0.65 + (1.0 - vor) * 0.35);
+  stoneAlbedo = mix(stoneAlbedo, vec3(0.72, 0.71, 0.68), speckle * 0.32); // quartz flecks
+  stoneAlbedo *= mix(1.0, 0.68, wetness);
+  float stoneRough = mix(0.86, 0.38, wetness);
+
+  // ---- 3. IRON (Forged Brushed Steel) ----
+  float brush = fbm3(vec3(p.x * 95.0, p.y * 20.0, p.z * 95.0));
+  float hammer = noise3(p * 28.0);
+  vec3 ironAlbedo = mix(vec3(0.54, 0.57, 0.62), vec3(0.78, 0.81, 0.86), brush * 0.6 + hammer * 0.4);
+  float ironRough = mix(0.24, 0.36, brush * 0.7);
+
+  // Blend PBR parameters across multi-material boundary
+  vec3 albedo = clayAlbedo * clayW + stoneAlbedo * stoneW + ironAlbedo * ironW;
+  float rough = clayRough * clayW + stoneRough * stoneW + ironRough * ironW;
+  float metal = clamp(ironW * 0.92, 0.0, 0.92);
+
+  // Weld / Seam highlight where Iron fuses with Clay or Stone
+  if (seam > 0.01) {
+    float weldBead = smoothstep(0.25, 0.85, fbm3(p * 65.0));
+    vec3 weldCol = mix(vec3(0.75, 0.78, 0.84), vec3(1.05, 0.78, 0.48), weldBead * 0.45);
+    albedo = mix(albedo, weldCol, seam * 0.42);
+    rough = mix(rough, 0.22, seam * 0.5);
+    metal = max(metal, seam * 0.75);
+  }
+
+  // Subtle 3D procedural normal perturbation (zero UV seams)
+  float bumpStrength = clayW * (0.045 * (1.0 - wetness * 0.6)) + stoneW * 0.12 + ironW * 0.035;
+  vec3 e = vec3(0.004, 0.0, 0.0);
+  float b0 = noise3(p * 62.0);
+  vec3 gradB = vec3(
+    noise3((p + e.xyy) * 62.0) - b0,
+    noise3((p + e.yxy) * 62.0) - b0,
+    noise3((p + e.yyx) * 62.0) - b0
+  ) / e.x;
+  N = normalize(N - gradB * bumpStrength * 0.015);
+
+  // PBR Cook-Torrance Direct Lighting (Key Sun + Cool Skylight + Warm Rim)
+  vec3 L1 = normalize(vec3(-0.62, 0.72, 0.45)); // Sunlit studio window
+  vec3 L2 = normalize(vec3(0.55, 0.75, -0.45)); // Warm rim light
+  vec3 F0 = mix(vec3(0.04), albedo, metal);
+  float ndv = max(dot(N, V), 0.001);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
+
+  // Diffuse & GGX-like specular helper
+  float a2 = max(0.02, rough * rough);
+  vec3 direct = vec3(0.0);
+
+  // Key Sun
+  {
+    vec3 H = normalize(L1 + V);
+    float ndl = max(dot(N, L1), 0.0);
+    float ndh = max(dot(N, H), 0.0);
+    float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (3.14159 * denom * denom + 1e-4);
+    vec3 spec = D * F * 0.35;
+    vec3 kD = (1.0 - F) * (1.0 - metal);
+    direct += (kD * albedo / 3.14159 + spec) * vec3(2.45, 2.25, 1.98) * ndl;
+  }
+  // Warm Rim
+  {
+    vec3 H = normalize(L2 + V);
+    float ndl = max(dot(N, L2), 0.0);
+    float ndh = max(dot(N, H), 0.0);
+    float denom = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (3.14159 * denom * denom + 1e-4);
+    vec3 spec = D * F * 0.25;
+    vec3 kD = (1.0 - F) * (1.0 - metal);
+    direct += (kD * albedo / 3.14159 + spec) * vec3(1.15, 0.86, 0.62) * ndl;
+  }
+
+  // Analytical Studio IBL + Workbench Contact AO
+  vec3 R = reflect(-V, N);
+  vec3 envDiff = studioEnv(N, 0.92);
+  vec3 envSpec = studioEnv(R, rough);
+  float benchAO = mix(0.55, 1.0, smoothstep(0.895, 0.965, vWorldPos.y));
+  vec3 ambient = ((1.0 - F) * (1.0 - metal) * albedo * envDiff * 0.68 + F * envSpec * (1.0 - rough * 0.68)) * benchAO;
+
+  // Wet clearcoat glisten on wet clay / wet stone
+  if (wetness > 0.05 && metal < 0.5) {
+    vec3 coatEnv = studioEnv(R, 0.08);
+    float fresWet = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+    ambient += coatEnv * fresWet * wetness * 0.45;
+  }
+
+  vec3 color = acesToneMap(direct + ambient);
+  color = pow(color, vec3(1.0 / 2.2));
+  fragColor = vec4(color, 1.0);
+}`;
+
+const WATER_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec2 aFoamDepth;
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+uniform float uTime;
+out vec3 vWorldPos;
+out vec3 vLocalPos;
+out vec3 vNorm;
+out vec2 vFoamDepth;
+void main() {
+  // Subtle live capillary vertex ripple on water top surface
+  vec3 p = aPos;
+  float ripple = sin(p.x * 38.0 + uTime * 3.6) * cos(p.z * 34.0 - uTime * 3.1) * 0.0018;
+  p.y += ripple * clamp(aNorm.y, 0.0, 1.0);
+  vec4 wp = uModel * vec4(p, 1.0);
+  vWorldPos = wp.xyz;
+  vLocalPos = p;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  vFoamDepth = aFoamDepth;
+  gl_Position = uViewProj * wp;
+}`;
+
+const WATER_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec2 vFoamDepth;
+uniform vec3 uCamPos;
+uniform float uTime;
+out vec4 fragColor;
+${COMMON_LIGHTING_GLSL}
+
+void main() {
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 p = vLocalPos;
+
+  // Animated multi-octave capillary wave normals
+  float w1 = sin(p.x * 58.0 + uTime * 4.4 + p.z * 22.0);
+  float w2 = cos(p.z * 64.0 - uTime * 3.9 + p.x * 19.0);
+  float w3 = sin((p.x - p.z) * 92.0 + uTime * 5.8);
+  vec3 waveN = vec3(w1 * 0.055 + w3 * 0.025, 0.0, w2 * 0.055 - w3 * 0.025);
+  vec3 N = normalize(vNorm + waveN);
+
+  float ndv = max(dot(N, V), 0.001);
+  // Water IOR 1.33 -> F0 = ((1.33-1)/(1.33+1))^2 = 0.020
+  float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+
+  vec3 R = reflect(-V, N);
+  vec3 reflCol = studioEnv(R, 0.05);
+
+  // Specular sun sparkle
+  vec3 L1 = normalize(vec3(-0.62, 0.72, 0.45));
+  vec3 H = normalize(L1 + V);
+  float sunSpec = pow(max(dot(N, H), 0.0), 180.0) * 2.6;
+
+  // Beer-Lambert cyan-blue translucent absorption + subtle caustic glow
+  float depth = clamp(vFoamDepth.y, 0.15, 1.0);
+  vec3 shallowCol = vec3(0.10, 0.68, 0.88);
+  vec3 deepCol    = vec3(0.02, 0.28, 0.52);
+  vec3 bodyCol = mix(shallowCol, deepCol, depth * 0.72);
+  float caustic = pow(max(0.0, sin(p.x * 42.0 + uTime * 2.8) * cos(p.z * 42.0 - uTime * 2.5)), 4.0);
+  bodyCol += vec3(0.16, 0.52, 0.68) * caustic * 0.38;
+
+  // Micro-foam on fast-moving edges, splashes & rim overflows
+  float foamNoise = fbm3(p * 48.0 + vec3(0.0, -uTime * 1.4, uTime * 0.9));
+  float foam = smoothstep(0.28, 0.82, vFoamDepth.x + foamNoise * 0.35 - 0.18);
+
+  vec3 col = mix(bodyCol, reflCol, clamp(fresnel * 0.95 + 0.08, 0.0, 0.82)) + vec3(1.0, 0.98, 0.94) * sunSpec;
+  col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.82);
+
+  col = acesToneMap(col);
+  col = pow(col, vec3(1.0 / 2.2));
+  float alpha = clamp(0.54 + fresnel * 0.36 + depth * 0.22 + foam * 0.38, 0.44, 0.94);
+  fragColor = vec4(col, alpha);
+}`;
+
+const STUDIO_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+layout(location=2) in vec4 aColMat; // rgb = base color, a = matKind (0=plaster,1=wood,2=concrete,3=skylight,4=metal)
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+out vec3 vWorldPos;
+out vec3 vLocalPos;
+out vec3 vNorm;
+out vec4 vColMat;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vLocalPos = aPos;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  vColMat = aColMat;
+  gl_Position = uViewProj * wp;
+}`;
+
+const STUDIO_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vLocalPos;
+in vec3 vNorm;
+in vec4 vColMat;
+uniform vec3 uCamPos;
+uniform float uBenchHalf;
+uniform float uTurnActive;
+out vec4 fragColor;
+${COMMON_LIGHTING_GLSL}
+
+void main() {
+  float kind = vColMat.a;
+  // Emissive sunlit skylight / studio window glow
+  if (kind > 2.5 && kind < 3.5) {
+    vec3 glow = acesToneMap(vColMat.rgb * 1.85);
+    fragColor = vec4(pow(glow, vec3(1.0 / 2.2)), 1.0);
+    return;
+  }
+
+  vec3 N = normalize(vNorm);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 p = vLocalPos;
+  vec3 albedo = vColMat.rgb;
+  float rough = 0.82;
+  float metal = 0.0;
+
+  if (kind > 0.5 && kind < 1.5) {
+    // Oak wood planks grain
+    float ring = sin(vWorldPos.z * 38.0 + fbm3(vec3(vWorldPos.x * 3.0, vWorldPos.y * 8.0, vWorldPos.z * 16.0)) * 7.5) * 0.5 + 0.5;
+    float plank = smoothstep(0.015, 0.03, abs(fract(vWorldPos.x * 2.5) - 0.5));
+    albedo *= mix(0.84, 1.08, ring) * mix(0.75, 1.0, plank);
+    rough = 0.56;
+  } else if (kind > 1.5 && kind < 2.5) {
+    // Honed concrete sculpting tabletop with dynamic world-space 20cm grid & boundary indicator
+    float tex = fbm3(vWorldPos * 14.0);
+    albedo *= mix(0.90, 1.08, tex);
+    if (N.y > 0.8) {
+      vec2 g = abs(fract((vWorldPos.xz + uBenchHalf) * 5.0 + 0.5) - 0.5); // 20cm crisp grid
+      float line = 1.0 - smoothstep(0.008, 0.024, min(g.x, g.y));
+      albedo = mix(albedo, albedo * 0.78, line * 0.55);
+      // Dynamic outer boundary safety border matching Small/Medium/Large bench
+      float edge = max(abs(vWorldPos.x), abs(vWorldPos.z));
+      float border = smoothstep(uBenchHalf - 0.036, uBenchHalf - 0.024, edge) *
+                     (1.0 - smoothstep(uBenchHalf - 0.016, uBenchHalf - 0.008, edge));
+      albedo = mix(albedo, vec3(0.74, 0.48, 0.28), border * 0.72);
+    }
+    rough = 0.68;
+  } else if (kind > 3.5 && kind < 4.5) {
+    // Dark wrought iron workbench brackets
+    metal = 0.85; rough = 0.35;
+  } else if (kind > 4.5) {
+    // Circular Rotating Pottery Wheel / Lathe Turntable Plate (brushed aluminum + concentric grooves)
+    float r = length(p.xz);
+    float ang = atan(p.z, p.x);
+    float rings = smoothstep(0.006, 0.014, abs(fract(r * 16.0) - 0.5));
+    float ticks = smoothstep(0.04, 0.09, abs(fract(ang * 12.0 / 6.28318) - 0.5));
+    float radialTick = mix(1.0, ticks, smoothstep(0.24, 0.29, r));
+    float brushed = sin(r * 220.0) * 0.04 + sin(ang * 24.0) * 0.025;
+    albedo = mix(vec3(0.46, 0.49, 0.53), vec3(0.72, 0.75, 0.79), rings * radialTick) + brushed;
+    // Active spinning amber rim indicator when Turntable is ON
+    float ledRing = smoothstep(0.325, 0.336, r) * (1.0 - smoothstep(0.344, 0.354, r));
+    albedo = mix(albedo, mix(vec3(0.28, 0.30, 0.33), vec3(1.15, 0.68, 0.24), uTurnActive), ledRing);
+    metal = 0.82;
+    rough = mix(0.28, 0.44, 1.0 - rings);
+  } else {
+    // Sunlit limewash plaster wall
+    float plaster = fbm3(p * 2.2);
+    albedo *= mix(0.93, 1.05, plaster);
+    float sunWash = smoothstep(-0.5, 2.2, vWorldPos.y) * smoothstep(2.5, -2.5, vWorldPos.x);
+    albedo *= mix(0.86, 1.12, sunWash);
+    rough = 0.92;
+  }
+
+  vec3 L1 = normalize(vec3(-0.62, 0.72, 0.45));
+  vec3 L2 = normalize(vec3(0.55, 0.75, -0.45));
+  float ndl1 = max(dot(N, L1), 0.0);
+  float ndl2 = max(dot(N, L2), 0.0);
+
+  // Soft floor shadow dynamically matching resized workbench
+  float floorShadow = 1.0;
+  if (vWorldPos.y < 0.05) {
+    float dBox = max(abs(vWorldPos.x) - (uBenchHalf + 0.05), abs(vWorldPos.z) - (uBenchHalf + 0.05));
+    floorShadow = mix(0.45, 1.0, smoothstep(-0.15, 0.55, dBox));
+  }
+
+  vec3 F0 = mix(vec3(0.04), albedo, metal);
+  float ndv = max(dot(N, V), 0.001);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
+  vec3 R = reflect(-V, N);
+  vec3 direct = (1.0 - metal) * albedo * (vec3(1.15, 1.05, 0.92) * ndl1 + vec3(0.42, 0.34, 0.26) * ndl2) * floorShadow;
+  vec3 ambient = ((1.0 - F) * (1.0 - metal) * albedo * studioEnv(N, 0.95) * 0.65 + F * studioEnv(R, rough) * (1.0 - rough * 0.7)) * floorShadow;
+
+  vec3 col = acesToneMap(direct + ambient);
+  fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`;
+
+const CURSOR_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNorm;
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+out vec3 vNorm;
+out vec3 vWorldPos;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  vNorm = normalize(mat3(uModel) * aNorm);
+  gl_Position = uViewProj * wp;
+}`;
+
+const CURSOR_FS = `#version 300 es
+precision highp float;
+in vec3 vNorm;
+in vec3 vWorldPos;
+uniform vec3 uCamPos;
+uniform vec4 uColor;
+out vec4 fragColor;
+void main() {
+  vec3 N = normalize(vNorm);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  float rim = pow(1.0 - abs(dot(N, V)), 2.2);
+  float alpha = clamp(uColor.a * (0.18 + rim * 1.15), 0.05, 0.92);
+  vec3 col = mix(uColor.rgb, vec3(1.0), rim * 0.45);
+  fragColor = vec4(col, alpha);
+}`;
+
+const UI_QUAD_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec2 aUv;
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+out vec2 vUv;
+void main() {
+  vUv = aUv;
+  gl_Position = uViewProj * uModel * vec4(aPos, 1.0);
+}`;
+
+const UI_QUAD_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uTex;
+out vec4 fragColor;
+void main() {
+  vec4 tex = texture(uTex, vUv);
+  if (tex.a < 0.02) discard;
+  fragColor = tex;
+}`;
+
+function compileShader(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    throw new Error('Shader compile error: ' + gl.getShaderInfoLog(sh));
+  }
+  return sh;
+}
+
+function createProgram(gl, vsSrc, fsSrc) {
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl, gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(prog, compileShader(gl, gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
+  }
+  return prog;
+}
+
+// Procedural Geometry Builder (Boxes, Cylinders, Spheres)
+function createBoxBuilder() {
+  const verts = [];
+  function pushQuad(p0, p1, p2, p3, n, r, g, b, m) {
+    verts.push(
+      p0[0],p0[1],p0[2], n[0],n[1],n[2], r,g,b,m,
+      p1[0],p1[1],p1[2], n[0],n[1],n[2], r,g,b,m,
+      p2[0],p2[1],p2[2], n[0],n[1],n[2], r,g,b,m,
+      p0[0],p0[1],p0[2], n[0],n[1],n[2], r,g,b,m,
+      p2[0],p2[1],p2[2], n[0],n[1],n[2], r,g,b,m,
+      p3[0],p3[1],p3[2], n[0],n[1],n[2], r,g,b,m
+    );
+  }
+  function addBox(cx, cy, cz, sx, sy, sz, r, g, b, m, inward = false) {
+    const x0=cx-sx*0.5, x1=cx+sx*0.5, y0=cy-sy*0.5, y1=cy+sy*0.5, z0=cz-sz*0.5, z1=cz+sz*0.5;
+    const f = (p0,p1,p2,p3,n) => inward ? pushQuad(p0,p3,p2,p1, [-n[0],-n[1],-n[2]], r,g,b,m) : pushQuad(p0,p1,p2,p3, n, r,g,b,m);
+    f([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
+    f([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]);
+    f([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]);
+    f([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]);
+    f([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]);
+    f([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
+  }
+  return { verts, addBox };
+}
+
+function createSphereMesh(gl, segU = 20, segV = 14) {
+  const verts = [];
+  for (let iv = 0; iv < segV; iv++) {
+    const v0 = (iv / segV) * Math.PI, v1 = ((iv + 1) / segV) * Math.PI;
+    for (let iu = 0; iu < segU; iu++) {
+      const u0 = (iu / segU) * Math.PI * 2, u1 = ((iu + 1) / segU) * Math.PI * 2;
+      const pt = (u, v) => [Math.sin(v)*Math.cos(u), Math.cos(v), Math.sin(v)*Math.sin(u)];
+      const p00 = pt(u0, v0), p10 = pt(u1, v0), p11 = pt(u1, v1), p01 = pt(u0, v1);
+      verts.push(...p00, ...p00, ...p01, ...p01, ...p11, ...p11);
+      verts.push(...p00, ...p00, ...p11, ...p11, ...p10, ...p10);
+    }
+  }
+  const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  gl.bindVertexArray(null);
+  return { vao, count: verts.length / 6 };
+}
+
+function createStudioMeshes(gl) {
+  // 1. Static Workshop Room (does not rotate with workbench turntable)
+  const room = createBoxBuilder();
+  // Oak floor
+  room.addBox(0, -0.04, 0, 7.6, 0.08, 7.6, 0.52, 0.37, 0.24, 1.0);
+  // Warm sunlit limewash plaster walls + ceiling
+  room.addBox(0, 1.9, -3.5, 7.6, 3.9, 0.12, 0.85, 0.81, 0.74, 0.0); // Back wall
+  room.addBox(0, 1.9,  3.5, 7.6, 3.9, 0.12, 0.82, 0.78, 0.71, 0.0); // Front wall
+  room.addBox( 3.5, 1.9, 0, 0.12, 3.9, 7.6, 0.80, 0.76, 0.70, 0.0); // Right wall
+  room.addBox(-3.5, 1.9, 0, 0.12, 3.9, 7.6, 0.84, 0.80, 0.73, 0.0); // Left wall
+  room.addBox(0, 3.7, 0, 7.6, 0.12, 7.6, 0.88, 0.86, 0.82, 0.0);     // Ceiling
+
+  // Overhead skylight panel + wooden skylight beams
+  room.addBox(0, 3.62, 0, 2.5, 0.04, 2.2, 0.96, 0.98, 1.0, 3.0);
+  room.addBox(-1.28, 3.58, 0, 0.12, 0.16, 2.35, 0.44, 0.30, 0.19, 1.0);
+  room.addBox( 1.28, 3.58, 0, 0.12, 0.16, 2.35, 0.44, 0.30, 0.19, 1.0);
+  room.addBox(0, 3.58, -1.12, 2.68, 0.16, 0.12, 0.44, 0.30, 0.19, 1.0);
+  room.addBox(0, 3.58,  1.12, 2.68, 0.16, 0.12, 0.44, 0.30, 0.19, 1.0);
+
+  // Tall Sunlit Studio Window on Left Wall (-X)
+  room.addBox(-3.42, 1.95, 0.35, 0.05, 2.25, 2.6, 1.0, 0.95, 0.86, 3.0);
+  room.addBox(-3.38, 1.95, 0.35, 0.08, 2.3, 0.08, 0.38, 0.27, 0.18, 1.0); // Mullion V
+  room.addBox(-3.38, 1.95, 0.35, 0.08, 0.08, 2.65, 0.38, 0.27, 0.18, 1.0); // Mullion H
+
+  // Minimalist Artisan Wall Shelves & Decorative Ceramic Vessels on Back Wall
+  room.addBox(-1.1, 1.55, -3.28, 2.0, 0.05, 0.32, 0.48, 0.33, 0.21, 1.0);
+  room.addBox(-1.1, 2.15, -3.28, 2.0, 0.05, 0.32, 0.48, 0.33, 0.21, 1.0);
+  room.addBox(-1.7, 1.72, -3.28, 0.16, 0.28, 0.16, 0.68, 0.34, 0.21, 0.0); // Terracotta vase
+  room.addBox(-1.35, 1.69, -3.26, 0.18, 0.22, 0.18, 0.54, 0.52, 0.48, 0.0); // Stone jar
+  room.addBox(-0.65, 2.30, -3.28, 0.22, 0.25, 0.22, 0.64, 0.32, 0.19, 0.0); // Clay pot
+  room.addBox( 1.45, 0.48, -3.15, 0.85, 0.96, 0.55, 0.45, 0.31, 0.20, 1.0); // Side artisan cabinet
+
+  // 2. Resizable Sculpting Workbench (authored at 1.2m canonical, scaled smoothly in XZ for 0.8m / 1.2m / 1.6m)
+  const bench = createBoxBuilder();
+  // Honed concrete sculpting tabletop (top at y = 0.896m so circular turntable plate sits flush on top!)
+  bench.addBox(0, 0.8635, 0, 1.20, 0.065, 1.20, 0.68, 0.65, 0.61, 2.0);
+  // Warm oak wood trim rail wrapping the concrete slab
+  bench.addBox(0, 0.855,  0.62, 1.28, 0.082, 0.042, 0.48, 0.32, 0.19, 1.0);
+  bench.addBox(0, 0.855, -0.62, 1.28, 0.082, 0.042, 0.48, 0.32, 0.19, 1.0);
+  bench.addBox( 0.62, 0.855, 0, 0.042, 0.082, 1.20, 0.48, 0.32, 0.19, 1.0);
+  bench.addBox(-0.62, 0.855, 0, 0.042, 0.082, 1.20, 0.48, 0.32, 0.19, 1.0);
+  // 4 Sturdy oak legs + wrought-iron corner brackets
+  const legPos = [[-0.53, -0.53], [0.53, -0.53], [-0.53, 0.53], [0.53, 0.53]];
+  for (const [lx, lz] of legPos) {
+    bench.addBox(lx, 0.415, lz, 0.095, 0.83, 0.095, 0.44, 0.29, 0.17, 1.0);
+    bench.addBox(lx, 0.81, lz, 0.112, 0.075, 0.112, 0.22, 0.24, 0.27, 4.0); // Iron bracket
+    bench.addBox(lx, 0.03, lz, 0.105, 0.06, 0.105, 0.22, 0.24, 0.27, 4.0);  // Iron foot
+  }
+  // Lower oak storage shelf + crossbeams
+  bench.addBox(0, 0.22, 0, 1.04, 0.04, 1.04, 0.46, 0.31, 0.18, 1.0);
+  bench.addBox(0, 0.78,  0.53, 1.02, 0.07, 0.05, 0.42, 0.28, 0.17, 1.0);
+  bench.addBox(0, 0.78, -0.53, 1.02, 0.07, 0.05, 0.42, 0.28, 0.17, 1.0);
+  bench.addBox( 0.53, 0.78, 0, 0.05, 0.07, 1.02, 0.42, 0.28, 0.17, 1.0);
+  bench.addBox(-0.53, 0.78, 0, 0.05, 0.07, 1.02, 0.42, 0.28, 0.17, 1.0);
+
+  // 3. Circular Rotating Pottery Wheel / Lathe Turntable Plate centered on workbench (radius 0.36m)
+  const wheelVerts = [];
+  const segs = 48, Rtop = 0.355, Rbot = 0.368, yBot = 0.895, yTop = 0.903;
+  for (let i = 0; i < segs; i++) {
+    const a0 = (i / segs) * Math.PI * 2;
+    const a1 = ((i + 1) / segs) * Math.PI * 2;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0);
+    const c1 = Math.cos(a1), s1 = Math.sin(a1);
+    // Top disc pie slice (CCW looking from +Y -> (0,0), (c1,s1), (c0,s0))
+    wheelVerts.push(
+      0, yTop, 0,                 0, 1, 0, 0.65, 0.68, 0.72, 5.0,
+      c1 * Rtop, yTop, s1 * Rtop, 0, 1, 0, 0.65, 0.68, 0.72, 5.0,
+      c0 * Rtop, yTop, s0 * Rtop, 0, 1, 0, 0.65, 0.68, 0.72, 5.0
+    );
+    // Beveled outer metal rim
+    const mx = (c0 + c1) * 0.5, mz = (s0 + s1) * 0.5;
+    const ml = Math.hypot(mx, mz) || 1;
+    const nx = (mx / ml) * 0.85, ny = 0.52, nz = (mz / ml) * 0.85;
+    wheelVerts.push(
+      c0 * Rtop, yTop, s0 * Rtop, nx, ny, nz, 0.34, 0.36, 0.40, 4.0,
+      c1 * Rtop, yTop, s1 * Rtop, nx, ny, nz, 0.34, 0.36, 0.40, 4.0,
+      c1 * Rbot, yBot, s1 * Rbot, nx, ny, nz, 0.34, 0.36, 0.40, 4.0,
+      c0 * Rtop, yTop, s0 * Rtop, nx, ny, nz, 0.34, 0.36, 0.40, 4.0,
+      c1 * Rbot, yBot, s1 * Rbot, nx, ny, nz, 0.34, 0.36, 0.40, 4.0,
+      c0 * Rbot, yBot, s0 * Rbot, nx, ny, nz, 0.34, 0.36, 0.40, 4.0
+    );
+  }
+
+  function upload(arr) {
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: arr.length / 10 };
+  }
+  return { room: upload(room.verts), bench: upload(bench.verts), turntable: upload(wheelVerts) };
+}
+
+// ============================================================================
+// 6. 3D SPATIAL WRIST / FLOATING VR PALETTE (1024x768 HIGH-DPI CANVAS2D)
+// ============================================================================
+class SpatialWristMenu {
+  constructor(gl, state, callbacks) {
+    this.gl = gl;
+    this.state = state;
+    this.cb = callbacks;
+    this.width = 0.34;
+    this.height = 0.255;
+    this.pinned = false;
+    this.modelMat = Mat4.create();
+    this.invModelMat = Mat4.create();
+    this.hoverBtn = null;
+    this.dirty = true;
+    this.lastPressTime = 0;
+
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 1024;
+    this.canvas.height = 768;
+    this.ctx = this.canvas.getContext('2d');
+
+    // Interactive button layout in normalized [0..1] UV coords (5 ergonomic rows)
+    this.buttons = [
+      // Row 1: Materials
+      { id: 'mat_clay',  label: 'Đất nung', x: 0.04, y: 0.115, w: 0.175, h: 0.115, color: '#cf683e', action: () => callbacks.setMat(MAT_CLAY) },
+      { id: 'mat_clayg', label: 'Đất xám',  x: 0.228,y: 0.115, w: 0.175, h: 0.115, color: '#8f8980', action: () => callbacks.setMat(MAT_CLAYG) },
+      { id: 'mat_stone', label: 'Đá',       x: 0.416,y: 0.115, w: 0.175, h: 0.115, color: '#787e86', action: () => callbacks.setMat(MAT_STONE) },
+      { id: 'mat_iron',  label: 'Sắt',      x: 0.604,y: 0.115, w: 0.175, h: 0.115, color: '#b4beca', action: () => callbacks.setMat(MAT_IRON) },
+      { id: 'mat_water', label: 'Nước',     x: 0.792,y: 0.115, w: 0.168, h: 0.115, color: '#38c6e8', action: () => callbacks.setMat(MAT_WATER) },
+      // Row 2: Sculpt Modes
+      { id: 'mode_0', label: 'Thêm / Rót',  x: 0.04, y: 0.285, w: 0.218, h: 0.115, action: () => callbacks.setMode(MODE_ADD) },
+      { id: 'mode_1', label: 'Nặn / Đẩy',   x: 0.274,y: 0.285, w: 0.218, h: 0.115, action: () => callbacks.setMode(MODE_MOLD) },
+      { id: 'mode_2', label: 'Đục / Cắt',   x: 0.508,y: 0.285, w: 0.218, h: 0.115, action: () => callbacks.setMode(MODE_CARVE) },
+      { id: 'mode_3', label: 'Làm mịn',     x: 0.742,y: 0.285, w: 0.218, h: 0.115, action: () => callbacks.setMode(MODE_SMOOTH) },
+      // Row 3: Quick Spawn & Brush Size
+      { id: 'sp_clay',  label: '+ Cầu Đất',   x: 0.04, y: 0.455, w: 0.218, h: 0.105, action: () => callbacks.spawn('claySphere') },
+      { id: 'sp_stone', label: '+ Khối Đá',   x: 0.274,y: 0.455, w: 0.218, h: 0.105, action: () => callbacks.spawn('stoneBlock') },
+      { id: 'sp_iron',  label: '+ Vòng Sắt',  x: 0.508,y: 0.455, w: 0.218, h: 0.105, action: () => callbacks.spawn('ironRing') },
+      { id: 'br_minus', label: 'Cỡ -',        x: 0.742,y: 0.455, w: 0.104, h: 0.105, action: () => callbacks.stepBrush(-0.015) },
+      { id: 'br_plus',  label: 'Cỡ +',        x: 0.856,y: 0.455, w: 0.104, h: 0.105, action: () => callbacks.stepBrush(+0.015) },
+      // Row 4: Resizable Workbench & Pottery Turntable
+      { id: 'bn_s',     label: 'Bàn 0.8m',    x: 0.04, y: 0.615, w: 0.150, h: 0.105, action: () => callbacks.setBenchSize(0.8) },
+      { id: 'bn_m',     label: 'Bàn 1.2m',    x: 0.202,y: 0.615, w: 0.150, h: 0.105, action: () => callbacks.setBenchSize(1.2) },
+      { id: 'bn_l',     label: 'Bàn 1.6m',    x: 0.364,y: 0.615, w: 0.150, h: 0.105, action: () => callbacks.setBenchSize(1.6) },
+      { id: 'tt_tog',   label: 'Bàn xoay',    x: 0.528,y: 0.615, w: 0.240, h: 0.105, action: () => callbacks.toggleTurntable() },
+      { id: 'tt_spd',   label: 'Tốc độ',      x: 0.780,y: 0.615, w: 0.180, h: 0.105, action: () => callbacks.toggleTurntableSpeed() },
+      // Row 5: Physics & Pin Menu
+      { id: 'phys_grav',  label: 'Trọng lực',  x: 0.04, y: 0.775, w: 0.218, h: 0.115, action: () => callbacks.toggleGravity() },
+      { id: 'phys_frz',   label: 'Đóng băng',  x: 0.272,y: 0.775, w: 0.200, h: 0.115, action: () => callbacks.toggleFreeze() },
+      { id: 'phys_drain', label: 'Xả nước',    x: 0.486,y: 0.775, w: 0.160, h: 0.115, action: () => callbacks.drainWater() },
+      { id: 'phys_clear', label: 'Dọn bàn',    x: 0.660,y: 0.775, w: 0.148, h: 0.115, action: () => callbacks.clearBench() },
+      { id: 'ui_pin',     label: 'Ghim',       x: 0.822,y: 0.775, w: 0.138, h: 0.115, action: () => this.togglePin() }
+    ];
+
+    // Quad VAO
+    const hw = this.width * 0.5, hh = this.height * 0.5;
+    const qVerts = new Float32Array([
+      -hw,-hh,0, 0,1,   hw,-hh,0, 1,1,   hw, hh,0, 1,0,
+      -hw,-hh,0, 0,1,   hw, hh,0, 1,0,  -hw, hh,0, 0,0
+    ]);
+    this.vao = gl.createVertexArray();
+    this.vbo = gl.createBuffer();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, qVerts, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+
+    this.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.redraw();
+  }
+
+  togglePin() {
+    this.pinned = !this.pinned;
+    this.dirty = true;
+  }
+
+  roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  redraw() {
+    this.dirty = false;
+    const ctx = this.ctx, W = 1024, H = 768;
+    ctx.clearRect(0, 0, W, H);
+
+    // Glassmorphic backdrop
+    this.roundRect(ctx, 10, 10, W - 20, H - 20, 34);
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, 'rgba(24, 27, 34, 0.90)');
+    grad.addColorStop(1, 'rgba(14, 16, 22, 0.94)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = this.pinned ? 'rgba(98, 219, 248, 0.72)' : 'rgba(255, 224, 186, 0.42)';
+    ctx.stroke();
+
+    // Title Header
+    ctx.fillStyle = '#f6f2ec';
+    ctx.font = 'bold 28px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('BẢNG ĐIỀU KHIỂN XƯỞNG ĐIÊU KHẮC VR', 42, 62);
+    ctx.fillStyle = 'rgba(246, 242, 236, 0.70)';
+    ctx.font = '600 22px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`Cọ: ${(this.state.brushRadius * 100).toFixed(1)} cm  |  ${this.pinned ? 'ĐÃ GHIM' : 'CỔ TAY'}`, W - 42, 62);
+
+    // Section captions
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(246, 242, 236, 0.52)';
+    ctx.font = '700 17px system-ui, sans-serif';
+    ctx.fillText('VẬT LIỆU', 42, 82);
+    ctx.fillText('CÔNG CỤ ĐIÊU KHẮC', 42, 212);
+    ctx.fillText('TẠO NHANH & CỠ CỌ', 42, 342);
+    ctx.fillText('KÍCH THƯỚC BÀN & BÀN XOAY GỐM', 42, 466);
+    ctx.fillText('VẬT LÝ & MENU', 42, 588);
+
+    // Draw Buttons
+    const st = this.state;
+    for (const b of this.buttons) {
+      const bx = b.x * W, by = b.y * H, bw = b.w * W, bh = b.h * H;
+      let isActive = false;
+      let lbl = b.label;
+      if (b.id === 'mat_clay')  isActive = st.material === MAT_CLAY;
+      if (b.id === 'mat_clayg') isActive = st.material === MAT_CLAYG;
+      if (b.id === 'mat_stone') isActive = st.material === MAT_STONE;
+      if (b.id === 'mat_iron')  isActive = st.material === MAT_IRON;
+      if (b.id === 'mat_water') isActive = st.material === MAT_WATER;
+      if (b.id === 'mode_0') isActive = st.mode === MODE_ADD;
+      if (b.id === 'mode_1') isActive = st.mode === MODE_MOLD;
+      if (b.id === 'mode_2') isActive = st.mode === MODE_CARVE;
+      if (b.id === 'mode_3') isActive = st.mode === MODE_SMOOTH;
+      if (b.id === 'bn_s') isActive = Math.abs(st.benchSize - 0.8) < 0.05;
+      if (b.id === 'bn_m') isActive = Math.abs(st.benchSize - 1.2) < 0.05;
+      if (b.id === 'bn_l') isActive = Math.abs(st.benchSize - 1.6) < 0.05;
+      if (b.id === 'tt_tog') { isActive = st.turntableOn; lbl = st.turntableOn ? 'Bàn xoay: BẬT' : 'Bàn xoay: TẮT'; }
+      if (b.id === 'tt_spd') { isActive = st.turntableFast; lbl = st.turntableFast ? 'Tốc độ: Nhanh' : 'Tốc độ: Chậm'; }
+      if (b.id === 'phys_grav') { isActive = st.gravity; lbl = st.gravity ? 'Trọng lực: BẬT' : 'Trọng lực: TẮT'; }
+      if (b.id === 'phys_frz')  { isActive = st.freeze;  lbl = st.freeze  ? 'Đóng băng: BẬT' : 'Đóng băng: TẮT'; }
+      if (b.id === 'ui_pin')    { isActive = this.pinned; lbl = this.pinned ? 'Bỏ ghim' : 'Ghim'; }
+
+      const hovered = this.hoverBtn === b.id;
+      this.roundRect(ctx, bx, by, bw, bh, 16);
+      if (isActive) {
+        ctx.fillStyle = b.id === 'mat_water' || b.id === 'ui_pin' || b.id === 'tt_tog'
+          ? 'rgba(56, 198, 232, 0.34)'
+          : b.id === 'phys_grav' ? 'rgba(74, 210, 146, 0.32)' : 'rgba(229, 138, 84, 0.38)';
+      } else {
+        ctx.fillStyle = hovered ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.08)';
+      }
+      ctx.fill();
+      ctx.lineWidth = hovered ? 4 : (isActive ? 3.5 : 2);
+      ctx.strokeStyle = hovered ? '#ffffff' : (isActive ? '#ffd1a3' : 'rgba(255, 245, 232, 0.22)');
+      ctx.stroke();
+
+      if (b.color) {
+        ctx.beginPath();
+        ctx.arc(bx + 24, by + bh * 0.5, 11, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px system-ui, sans-serif';
+      ctx.textAlign = b.color ? 'left' : 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, b.color ? bx + 44 : bx + bw * 0.5, by + bh * 0.5 + 1);
+    }
+
+    // Bottom hint footer
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(246, 242, 236, 0.58)';
+    ctx.font = '600 16px system-ui, sans-serif';
+    ctx.fillText('Cần trái: Di chuyển  |  Grip phải: Nhấc khối / Xoay bàn  |  B / Y: Thoát VR', W * 0.5, H - 30);
+
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.canvas);
+  }
+
+  // Test both Laser Raycast & Direct Poke from right controller
+  interact(rayOrigin, rayDir, pokePos, triggerPressed, nowMs) {
+    Mat4.invert(this.invModelMat, this.modelMat);
+    let hitU = -1, hitV = -1, rayHitDist = -1, isPoke = false;
+
+    // 1. Direct Poke check (within 3.5cm of panel surface)
+    const lp = [0, 0, 0];
+    Mat4.transformPoint(lp, this.invModelMat, pokePos[0], pokePos[1], pokePos[2]);
+    if (Math.abs(lp[2]) < 0.038 && Math.abs(lp[0]) <= this.width * 0.52 && Math.abs(lp[1]) <= this.height * 0.52) {
+      hitU = lp[0] / this.width + 0.5;
+      hitV = 0.5 - lp[1] / this.height;
+      isPoke = true;
+    } else {
+      // 2. Raycast check
+      const lo = [0, 0, 0], ld = [0, 0, 0];
+      Mat4.transformPoint(lo, this.invModelMat, rayOrigin[0], rayOrigin[1], rayOrigin[2]);
+      Mat4.transformDir(ld, this.invModelMat, rayDir[0], rayDir[1], rayDir[2]);
+      if (Math.abs(ld[2]) > 1e-5) {
+        const t = -lo[2] / ld[2];
+        if (t > 0.02 && t < 2.2) {
+          const hx = lo[0] + ld[0] * t, hy = lo[1] + ld[1] * t;
+          if (Math.abs(hx) <= this.width * 0.5 && Math.abs(hy) <= this.height * 0.5) {
+            hitU = hx / this.width + 0.5;
+            hitV = 0.5 - hy / this.height;
+            rayHitDist = t;
+          }
+        }
+      }
+    }
+
+    let hovered = null;
+    if (hitU >= 0 && hitU <= 1 && hitV >= 0 && hitV <= 1) {
+      for (const b of this.buttons) {
+        if (hitU >= b.x && hitU <= b.x + b.w && hitV >= b.y && hitV <= b.y + b.h) {
+          hovered = b;
+          break;
+        }
+      }
+    }
+
+    const hoverId = hovered ? hovered.id : null;
+    if (hoverId !== this.hoverBtn) {
+      this.hoverBtn = hoverId;
+      this.dirty = true;
+    }
+
+    let clicked = false;
+    if (hovered && ((isPoke && Math.abs(lp[2]) < 0.022) || (!isPoke && triggerPressed))) {
+      if (nowMs - this.lastPressTime > 260) {
+        this.lastPressTime = nowMs;
+        hovered.action();
+        this.dirty = true;
+        clicked = true;
+      }
+    }
+
+    if (this.dirty) this.redraw();
+    return {
+      hoveringPanel: hitU >= 0,
+      rayDist: rayHitDist,
+      clicked
+    };
+  }
+}
+
+// ============================================================================
+// 7. MAIN APPLICATION CONTROLLER (WEBGL2 + WEBXR + DESKTOP FALLBACK)
+// ============================================================================
+const canvas = document.getElementById('glCanvas');
+const gl = canvas.getContext('webgl2', {
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+  xrCompatible: true
+});
+if (!gl) {
+  alert('Cần trình duyệt hỗ trợ WebGL2 để chạy Xưởng Điêu Khắc & Vật Lý Đa Vật Liệu VR.');
+  throw new Error('WebGL2 unsupported');
+}
+
+const audio = new ProceduralFoleyAudio();
+const engine = new VoxelEngine(gl, audio);
+
+// Compile Shaders
+const progSolid  = createProgram(gl, SOLID_VS, SOLID_FS);
+const progWater  = createProgram(gl, WATER_VS, WATER_FS);
+const progStudio = createProgram(gl, STUDIO_VS, STUDIO_FS);
+const progCursor = createProgram(gl, CURSOR_VS, CURSOR_FS);
+const progUiQuad = createProgram(gl, UI_QUAD_VS, UI_QUAD_FS);
+
+const locSolid = {
+  vp: gl.getUniformLocation(progSolid, 'uViewProj'),
+  m: gl.getUniformLocation(progSolid, 'uModel'),
+  cam: gl.getUniformLocation(progSolid, 'uCamPos')
+};
+const locWater = {
+  vp: gl.getUniformLocation(progWater, 'uViewProj'),
+  m: gl.getUniformLocation(progWater, 'uModel'),
+  cam: gl.getUniformLocation(progWater, 'uCamPos'),
+  time: gl.getUniformLocation(progWater, 'uTime')
+};
+const locStudio = {
+  vp: gl.getUniformLocation(progStudio, 'uViewProj'),
+  m: gl.getUniformLocation(progStudio, 'uModel'),
+  cam: gl.getUniformLocation(progStudio, 'uCamPos'),
+  benchHalf: gl.getUniformLocation(progStudio, 'uBenchHalf'),
+  turnActive: gl.getUniformLocation(progStudio, 'uTurnActive')
+};
+const locCursor = {
+  vp: gl.getUniformLocation(progCursor, 'uViewProj'),
+  m: gl.getUniformLocation(progCursor, 'uModel'),
+  cam: gl.getUniformLocation(progCursor, 'uCamPos'),
+  col: gl.getUniformLocation(progCursor, 'uColor')
+};
+const locUiQuad = {
+  vp: gl.getUniformLocation(progUiQuad, 'uViewProj'),
+  m: gl.getUniformLocation(progUiQuad, 'uModel'),
+  tex: gl.getUniformLocation(progUiQuad, 'uTex')
+};
+
+const studioMeshes = createStudioMeshes(gl);
+const sphereMesh = createSphereMesh(gl, 20, 14);
+
+// Laser line VAO for VR spatial UI aiming
+const laserVao = gl.createVertexArray(), laserVbo = gl.createBuffer();
+gl.bindVertexArray(laserVao);
+gl.bindBuffer(gl.ARRAY_BUFFER, laserVbo);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0,0, 0,1,0,  0,0,-1, 0,1,0]), gl.DYNAMIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+gl.bindVertexArray(null);
+
+// Global Application State
+const state = {
+  material: MAT_CLAY,
+  clayVariant: MAT_CLAY, // MAT_CLAY (Terracotta) or MAT_CLAYG (Grey)
+  mode: MODE_ADD,
+  brushRadius: 0.085,
+  gravity: true,
+  freeze: false,
+  benchSize: 1.20,
+  turntableOn: false,
+  turntableFast: false,
+  benchYaw: 0.0, // Rotation angle of circular turntable plate & sculpted voxel space
+  // Desktop Orbit + WASD Camera
+  camYaw: 0.58,
+  camPitch: 0.48,
+  camDist: 1.72,
+  camTarget: [0.0, 1.05, 0.0],
+  // Active brush cursor in turntable-local coords
+  cursorVisible: false,
+  cursorPos: [0, 1.1, 0],
+  prevCursorPos: [0, 1.1, 0],
+  // WebXR State + Left-Thumbstick Player Rig Offset
+  xrSession: null,
+  xrRefSpace: null,
+  vrSupported: false,
+  playerPos: { x: 0.0, z: 0.0 },
+  vrHeadFwd: [0.0, -1.0],
+  vrRightPos: [0.25, 1.15, 0.35],
+  vrRightMat: Mat4.create(),
+  vrLeftPos: [-0.25, 1.15, 0.35],
+  vrLeftMat: Mat4.create(),
+  vrLaserEnd: null,
+  vrGrabActive: false,
+  vrBenchTurnStart: null
+};
+
+const MAT_COLORS = {
+  [MAT_CLAY]:  [0.86, 0.44, 0.25, 0.65],
+  [MAT_CLAYG]: [0.68, 0.65, 0.60, 0.65],
+  [MAT_STONE]: [0.58, 0.61, 0.65, 0.65],
+  [MAT_IRON]:  [0.82, 0.86, 0.92, 0.70],
+  [MAT_WATER]: [0.22, 0.80, 0.96, 0.72]
+};
+
+// Toast Helper
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// Callbacks shared by Desktop HUD & 3D VR Wrist Menu
+const actions = {
+  setMat(m) {
+    if (m === MAT_CLAY || m === MAT_CLAYG) state.clayVariant = m;
+    state.material = m;
+    audio.playUiTap(m === MAT_WATER ? 860 : (m === MAT_IRON ? 520 : 660));
+    syncDesktopHud();
+    wristMenu.dirty = true;
+  },
+  setMode(mode) {
+    state.mode = mode;
+    audio.playUiTap(740);
+    syncDesktopHud();
+    wristMenu.dirty = true;
+  },
+  stepBrush(delta) {
+    state.brushRadius = Math.max(0.035, Math.min(0.18, state.brushRadius + delta));
+    syncDesktopHud();
+    wristMenu.dirty = true;
+  },
+  spawn(preset) {
+    engine.spawnPreset(preset, state.clayVariant);
+    showToast(`Đã tạo ${preset === 'claySphere' ? 'Quả cầu Đất sét' : preset === 'stoneBlock' ? 'Khối Đá' : 'Vòng Sắt'}`);
+  },
+  setBenchSize(sizeMeters) {
+    state.benchSize = sizeMeters;
+    engine.setBenchSize(sizeMeters);
+    audio.playUiTap(sizeMeters < 1.0 ? 780 : (sizeMeters > 1.4 ? 500 : 640));
+    syncDesktopHud();
+    wristMenu.dirty = true;
+    const lbl = sizeMeters < 1.0 ? 'Nhỏ (0.8m)' : (sizeMeters > 1.4 ? 'Lớn (1.6m)' : 'Vừa (1.2m)');
+    showToast(`Kích thước bàn: ${lbl} — giữ nguyên tác phẩm`);
+  },
+  toggleTurntable() {
+    state.turntableOn = !state.turntableOn;
+    audio.playUiTap(state.turntableOn ? 720 : 460);
+    audio.setWheelSpin(state.turntableOn && !state.freeze, state.turntableFast);
+    syncDesktopHud();
+    wristMenu.dirty = true;
+    showToast(`Bàn xoay gốm: ${state.turntableOn ? (state.turntableFast ? 'BẬT (Nhanh)' : 'BẬT (Chậm)') : 'TẮT'}`);
+  },
+  toggleTurntableSpeed() {
+    state.turntableFast = !state.turntableFast;
+    audio.playUiTap(state.turntableFast ? 880 : 580);
+    audio.setWheelSpin(state.turntableOn && !state.freeze, state.turntableFast);
+    syncDesktopHud();
+    wristMenu.dirty = true;
+    showToast(`Tốc độ bàn xoay: ${state.turntableFast ? 'Nhanh' : 'Chậm'}`);
+  },
+  toggleGravity() {
+    state.gravity = !state.gravity;
+    engine.gravityEnabled = state.gravity;
+    if (state.gravity) engine.solidPhysicsDirty = true;
+    audio.playUiTap(state.gravity ? 520 : 880);
+    syncDesktopHud();
+    wristMenu.dirty = true;
+    showToast(`Trọng lực: ${state.gravity ? 'BẬT' : 'TẮT (Điêu khắc không trọng lực)'}`);
+  },
+  toggleFreeze() {
+    state.freeze = !state.freeze;
+    engine.freezeTime = state.freeze;
+    if (!state.freeze) engine.solidPhysicsDirty = true;
+    audio.setWheelSpin(state.turntableOn && !state.freeze, state.turntableFast);
+    audio.playUiTap(state.freeze ? 420 : 780);
+    syncDesktopHud();
+    wristMenu.dirty = true;
+    showToast(`Thời gian vật lý: ${state.freeze ? 'ĐANG ĐÓNG BĂNG' : 'ĐANG CHẠY'}`);
+  },
+  drainWater() {
+    engine.drainWater();
+    audio.playUiTap(600);
+    showToast('Đã xả toàn bộ nước — giữ nguyên tác phẩm');
+  },
+  clearBench() {
+    engine.clearAll();
+    audio.playUiTap(360);
+    showToast('Đã dọn sạch bàn điêu khắc');
+  }
+};
+
+const wristMenu = new SpatialWristMenu(gl, state, actions);
+
+// Load initial Artisan Workshop Showcase Scene
+engine.loadArtisanStarterScene();
+engine.remeshDirtyChunks(512, 512);
+
+// ---- DESKTOP HUD WIRING ----
+function syncDesktopHud() {
+  const matButtons = [
+    ['matClay', state.material === MAT_CLAY || state.material === MAT_CLAYG, 'active'],
+    ['matStone', state.material === MAT_STONE, 'active'],
+    ['matIron', state.material === MAT_IRON, 'active'],
+    ['matWater', state.material === MAT_WATER, 'active-water']
+  ];
+  for (const [id, on, cls] of matButtons) {
+    const el = document.getElementById(id);
+    el.classList.remove('active', 'active-water');
+    if (on) el.classList.add(cls);
+  }
+  document.getElementById('clayTerraBtn').classList.toggle('selected', state.clayVariant === MAT_CLAY);
+  document.getElementById('clayGreyBtn').classList.toggle('selected', state.clayVariant === MAT_CLAYG);
+  document.getElementById('claySwatchIcon').className = 'swatch ' + (state.clayVariant === MAT_CLAY ? 'sw-terra' : 'sw-grey');
+
+  const modeIds = ['modeAdd', 'modeMold', 'modeCarve', 'modeSmooth'];
+  modeIds.forEach((id, idx) => document.getElementById(id).classList.toggle('active', state.mode === idx));
+
+  const cm = (state.brushRadius * 100).toFixed(1);
+  document.getElementById('brushSizeVal').textContent = `${cm} cm`;
+  document.getElementById('brushSlider').value = cm;
+
+  document.getElementById('benchSizeVal').textContent = `${state.benchSize.toFixed(1)} m`;
+  document.getElementById('benchSmall').classList.toggle('active', Math.abs(state.benchSize - 0.8) < 0.05);
+  document.getElementById('benchMed').classList.toggle('active', Math.abs(state.benchSize - 1.2) < 0.05);
+  document.getElementById('benchLarge').classList.toggle('active', Math.abs(state.benchSize - 1.6) < 0.05);
+
+  const ttBtn = document.getElementById('turntableBtn');
+  ttBtn.textContent = `Bàn xoay: ${state.turntableOn ? 'BẬT' : 'TẮT'}`;
+  ttBtn.classList.toggle('active-water', state.turntableOn);
+
+  const ttSpd = document.getElementById('turntableSpeedBtn');
+  ttSpd.textContent = `Tốc độ: ${state.turntableFast ? 'Nhanh' : 'Chậm'}`;
+  ttSpd.classList.toggle('active-amber', state.turntableFast);
+
+  const gBtn = document.getElementById('gravityBtn');
+  gBtn.textContent = `Trọng lực: ${state.gravity ? 'BẬT' : 'TẮT'}`;
+  gBtn.classList.toggle('active-green', state.gravity);
+
+  const fBtn = document.getElementById('freezeBtn');
+  fBtn.textContent = `Đóng băng: ${state.freeze ? 'BẬT' : 'TẮT'}`;
+  fBtn.classList.toggle('active-amber', state.freeze);
+}
+
+document.getElementById('matClay').onclick = () => { audio.unlock(); actions.setMat(state.clayVariant); };
+document.getElementById('matStone').onclick = () => { audio.unlock(); actions.setMat(MAT_STONE); };
+document.getElementById('matIron').onclick = () => { audio.unlock(); actions.setMat(MAT_IRON); };
+document.getElementById('matWater').onclick = () => { audio.unlock(); actions.setMat(MAT_WATER); };
+document.getElementById('clayTerraBtn').onclick = () => { audio.unlock(); actions.setMat(MAT_CLAY); };
+document.getElementById('clayGreyBtn').onclick = () => { audio.unlock(); actions.setMat(MAT_CLAYG); };
+
+document.getElementById('modeAdd').onclick = () => { audio.unlock(); actions.setMode(MODE_ADD); };
+document.getElementById('modeMold').onclick = () => { audio.unlock(); actions.setMode(MODE_MOLD); };
+document.getElementById('modeCarve').onclick = () => { audio.unlock(); actions.setMode(MODE_CARVE); };
+document.getElementById('modeSmooth').onclick = () => { audio.unlock(); actions.setMode(MODE_SMOOTH); };
+
+document.getElementById('brushSlider').oninput = (e) => {
+  state.brushRadius = parseFloat(e.target.value) / 100.0;
+  syncDesktopHud();
+  wristMenu.dirty = true;
+};
+document.getElementById('spawnClaySphere').onclick = () => { audio.unlock(); actions.spawn('claySphere'); };
+document.getElementById('spawnStoneBlock').onclick = () => { audio.unlock(); actions.spawn('stoneBlock'); };
+document.getElementById('spawnIronRing').onclick = () => { audio.unlock(); actions.spawn('ironRing'); };
+document.getElementById('spawnArtisanDemo').onclick = () => {
+  audio.unlock();
+  engine.loadArtisanStarterScene();
+  showToast('Đã khôi phục cảnh mẫu Bát gốm nghệ nhân');
+};
+document.getElementById('benchSmall').onclick = () => { audio.unlock(); actions.setBenchSize(0.8); };
+document.getElementById('benchMed').onclick = () => { audio.unlock(); actions.setBenchSize(1.2); };
+document.getElementById('benchLarge').onclick = () => { audio.unlock(); actions.setBenchSize(1.6); };
+document.getElementById('turntableBtn').onclick = () => { audio.unlock(); actions.toggleTurntable(); };
+document.getElementById('turntableSpeedBtn').onclick = () => { audio.unlock(); actions.toggleTurntableSpeed(); };
+document.getElementById('gravityBtn').onclick = () => { audio.unlock(); actions.toggleGravity(); };
+document.getElementById('freezeBtn').onclick = () => { audio.unlock(); actions.toggleFreeze(); };
+document.getElementById('drainWaterBtn').onclick = () => { audio.unlock(); actions.drainWater(); };
+document.getElementById('clearBenchBtn').onclick = () => { audio.unlock(); actions.clearBench(); };
+
+const audioBtn = document.getElementById('audioBtn');
+audioBtn.onclick = () => {
+  audio.unlock();
+  audio.setEnabled(!audio.enabled);
+  audioBtn.textContent = `Âm thanh: ${audio.enabled ? 'BẬT' : 'TẮT'}`;
+};
+syncDesktopHud();
+
+// ---- DESKTOP MOUSE & KEYBOARD CONTROLS ----
+const benchMat = Mat4.create();
+const invBenchMat = Mat4.create();
+const projMat = Mat4.create();
+const viewMat = Mat4.create();
+const viewProjMat = Mat4.create();
+const invViewProjMat = Mat4.create();
+const camPos = [0, 1.5, 1.5];
+
+function updateDesktopCamera() {
+  const cp = Math.cos(state.camPitch), sp = Math.sin(state.camPitch);
+  const cy = Math.cos(state.camYaw), sy = Math.sin(state.camYaw);
+  camPos[0] = state.camTarget[0] + state.camDist * cp * sy;
+  camPos[1] = Math.max(0.25, state.camTarget[1] + state.camDist * sp);
+  camPos[2] = state.camTarget[2] + state.camDist * cp * cy;
+  const aspect = canvas.width / Math.max(1, canvas.height);
+  Mat4.perspective(projMat, (48 * Math.PI) / 180, aspect, 0.05, 30.0);
+  Mat4.lookAt(viewMat, camPos, state.camTarget, [0, 1, 0]);
+  Mat4.multiply(viewProjMat, projMat, viewMat);
+  Mat4.invert(invViewProjMat, viewProjMat);
+}
+
+function getMouseRayLocal(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+  const pNear = [0, 0, 0], pFar = [0, 0, 0];
+  Mat4.transformPoint(pNear, invViewProjMat, nx, ny, -1);
+  Mat4.transformPoint(pFar, invViewProjMat, nx, ny, 1);
+  const dx = pFar[0] - pNear[0], dy = pFar[1] - pNear[1], dz = pFar[2] - pNear[2];
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  const roWorld = pNear, rdWorld = [dx/dl, dy/dl, dz/dl];
+
+  // Transform ray into workbench-local space
+  Mat4.fromYRotation(benchMat, state.benchYaw);
+  Mat4.invert(invBenchMat, benchMat);
+  const ro = [0,0,0], rd = [0,0,0];
+  Mat4.transformPoint(ro, invBenchMat, roWorld[0], roWorld[1], roWorld[2]);
+  Mat4.transformDir(rd, invBenchMat, rdWorld[0], rdWorld[1], rdWorld[2]);
+  return { ro, rd };
+}
+
+let mouseDownLeft = false, mouseDownRight = false, mouseDownMid = false;
+let mouseGrabbing = false;
+let mouseGrabYaw = 0;
+let lastMouseX = 0, lastMouseY = 0;
+let curMouseX = 0, curMouseY = 0;
+let desktopDragDepth = 1.6;
+const keysHeld = { w: false, a: false, s: false, d: false };
+
+function makeDesktopGrabMat() {
+  const m = Mat4.fromYRotation(Mat4.create(), mouseGrabYaw);
+  m[12] = state.cursorPos[0];
+  m[13] = state.cursorPos[1];
+  m[14] = state.cursorPos[2];
+  return m;
+}
+
+function updateDesktopCursor(clientX, clientY, lockAirPlane = false) {
+  updateDesktopCamera();
+  const { ro, rd } = getMouseRayLocal(clientX, clientY);
+  const clampR = Math.max(0.36, engine.benchHalf - 0.02);
+
+  if (lockAirPlane && (state.mode === MODE_MOLD || !state.gravity || state.freeze || mouseGrabbing)) {
+    // Keep cursor moving smoothly on constant-depth plane during Mold / Zero-G / Grab
+    const px = ro[0] + rd[0] * desktopDragDepth;
+    const py = Math.max(BENCH_Y + 0.02, ro[1] + rd[1] * desktopDragDepth);
+    const pz = ro[2] + rd[2] * desktopDragDepth;
+    state.cursorPos[0] = Math.max(-clampR, Math.min(clampR, px));
+    state.cursorPos[1] = Math.max(BENCH_Y + 0.01, Math.min(2.35, py));
+    state.cursorPos[2] = Math.max(-clampR, Math.min(clampR, pz));
+    state.cursorVisible = true;
+    return;
+  }
+
+  const hit = engine.raycast(ro, rd, 6.5);
+  if (hit) {
+    desktopDragDepth = hit.t;
+    let offset = 0;
+    if (state.mode === MODE_ADD) {
+      if (state.material === MAT_WATER) {
+        state.cursorPos[0] = hit.pos[0];
+        state.cursorPos[1] = Math.min(2.3, hit.pos[1] + Math.max(0.14, state.brushRadius * 1.4));
+        state.cursorPos[2] = hit.pos[2];
+        state.cursorVisible = true;
+        return;
+      }
+      offset = state.brushRadius * 0.32;
+    } else if (state.mode === MODE_CARVE) {
+      offset = -state.brushRadius * 0.15;
+    }
+    state.cursorPos[0] = hit.pos[0] + hit.norm[0] * offset;
+    state.cursorPos[1] = Math.max(BENCH_Y + 0.01, hit.pos[1] + hit.norm[1] * offset);
+    state.cursorPos[2] = hit.pos[2] + hit.norm[2] * offset;
+    state.cursorVisible = true;
+  } else if (!state.gravity || state.freeze) {
+    const tCenter = ((0 - ro[0])*rd[0] + (1.18 - ro[1])*rd[1] + (0 - ro[2])*rd[2]);
+    const tUse = Math.max(0.4, Math.min(3.5, tCenter));
+    desktopDragDepth = tUse;
+    state.cursorPos[0] = Math.max(-clampR, Math.min(clampR, ro[0] + rd[0] * tUse));
+    state.cursorPos[1] = Math.max(BENCH_Y + 0.03, Math.min(2.3, ro[1] + rd[1] * tUse));
+    state.cursorPos[2] = Math.max(-clampR, Math.min(clampR, ro[2] + rd[2] * tUse));
+    state.cursorVisible = true;
+  } else {
+    state.cursorVisible = false;
+  }
+}
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  audio.unlock();
+  canvas.setPointerCapture(e.pointerId);
+  lastMouseX = curMouseX = e.clientX;
+  lastMouseY = curMouseY = e.clientY;
+  if (e.button === 2) {
+    mouseDownRight = true;
+  } else if (e.button === 1) {
+    mouseDownMid = true;
+  } else if (e.button === 0) {
+    updateDesktopCursor(e.clientX, e.clientY, false);
+    state.prevCursorPos[0] = state.cursorPos[0];
+    state.prevCursorPos[1] = state.cursorPos[1];
+    state.prevCursorPos[2] = state.cursorPos[2];
+    if ((e.altKey || e.shiftKey) && state.cursorVisible) {
+      mouseGrabYaw = 0;
+      const grabM = makeDesktopGrabMat();
+      if (engine.tryGrabCluster(state.cursorPos[0], state.cursorPos[1], state.cursorPos[2], grabM)) {
+        mouseGrabbing = true;
+        showToast(state.gravity
+          ? 'Đã nhấc khối — thả chuột để rơi và dính (Cuộn chuột để xoay)'
+          : 'Đã nhấc khối — thả chuột để treo lơ lửng không trọng lực (Cuộn chuột để xoay)');
+        return;
+      }
+    }
+    mouseDownLeft = true;
+    engine.sculptingActive = true;
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const dx = e.clientX - lastMouseX, dy = e.clientY - lastMouseY;
+  lastMouseX = curMouseX = e.clientX;
+  lastMouseY = curMouseY = e.clientY;
+  if (mouseDownRight) {
+    state.camYaw -= dx * 0.0065;
+    state.camPitch = Math.max(0.06, Math.min(1.42, state.camPitch + dy * 0.0065));
+  } else if (mouseDownMid) {
+    state.camTarget[1] = Math.max(0.75, Math.min(1.65, state.camTarget[1] + dy * 0.0025));
+  } else {
+    updateDesktopCursor(e.clientX, e.clientY, mouseDownLeft || mouseGrabbing);
+    if (mouseGrabbing) {
+      engine.updateGrabbed(makeDesktopGrabMat());
+    }
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (mouseGrabbing) {
+    engine.releaseGrabbed(true);
+    mouseGrabbing = false;
+    if (!state.gravity) showToast('Khối đã được treo lơ lửng — bật Trọng lực (G) để thả rơi');
+  }
+  mouseDownLeft = false;
+  mouseDownRight = false;
+  mouseDownMid = false;
+  engine.sculptingActive = false;
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (mouseGrabbing) {
+    mouseGrabYaw += e.deltaY * 0.003;
+    engine.updateGrabbed(makeDesktopGrabMat());
+  } else if (e.ctrlKey || e.metaKey) {
+    state.camDist = Math.max(0.65, Math.min(3.4, state.camDist + e.deltaY * 0.0014));
+  } else {
+    actions.stepBrush(e.deltaY < 0 ? 0.008 : -0.008);
+  }
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  audio.unlock();
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') { keysHeld[k] = true; return; }
+  if (k === '1') {
+    if (state.material === MAT_CLAY) actions.setMat(MAT_CLAYG);
+    else actions.setMat(MAT_CLAY);
+  } else if (k === '2') actions.setMat(MAT_STONE);
+  else if (k === '3') actions.setMat(MAT_IRON);
+  else if (k === '4') actions.setMat(MAT_WATER);
+  else if (k === '5') actions.setMode(MODE_ADD);
+  else if (k === '6') actions.setMode(MODE_MOLD);
+  else if (k === '7') actions.setMode(MODE_CARVE);
+  else if (k === '8') actions.setMode(MODE_SMOOTH);
+  else if (k === 't') actions.toggleTurntable();
+  else if (k === 'g') actions.toggleGravity();
+  else if (k === ' ' || k === 'f') { e.preventDefault(); actions.toggleFreeze(); }
+  else if (k === 'x') actions.drainWater();
+  else if (k === 'delete' || k === 'backspace') actions.clearBench();
+});
+
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'w' || k === 'a' || k === 's' || k === 'd') keysHeld[k] = false;
+});
+window.addEventListener('blur', () => { keysHeld.w = keysHeld.a = keysHeld.s = keysHeld.d = false; });
+
+// ---- META QUEST 3 / 3S WEBXR SESSION & HAPTICS ----
+const enterVrBtn = document.getElementById('enterVrBtn');
+const vrBtnLabel = document.getElementById('vrBtnLabel');
+
+async function checkWebXR() {
+  if (navigator.xr) {
+    try {
+      state.vrSupported = await navigator.xr.isSessionSupported('immersive-vr');
+    } catch (_) { state.vrSupported = false; }
+  }
+  if (!state.vrSupported) {
+    enterVrBtn.classList.add('vr-unsupported');
+    enterVrBtn.title = 'Mở file này trên trình duyệt Meta Quest 3 / 3S để vào VR (Đang chạy chế độ PC)';
+  }
+}
+checkWebXR();
+
+enterVrBtn.onclick = async () => {
+  audio.unlock();
+  if (state.xrSession) {
+    await state.xrSession.end();
+    return;
+  }
+  if (!navigator.xr || !state.vrSupported) {
+    showToast('Hãy mở file HTML này trên trình duyệt Meta Quest 3 / 3S để vào chế độ VR (Đang chạy bản PC)');
+    return;
+  }
+  try {
+    await gl.makeXRCompatible();
+    const session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+    });
+    state.xrSession = session;
+    const scaleFactor = Math.min(1.25, XRWebGLLayer.getNativeFramebufferScaleFactor(session));
+    const layer = new XRWebGLLayer(session, gl, { antialias: true, framebufferScaleFactor: scaleFactor });
+    session.updateRenderState({ baseLayer: layer, depthNear: 0.04, depthFar: 25.0 });
+    state.xrRefSpace = await session.requestReferenceSpace('local-floor');
+
+    session.addEventListener('end', () => {
+      state.xrSession = null;
+      state.xrRefSpace = null;
+      engine.sculptingActive = false;
+      engine.releaseGrabbed(true);
+      vrBtnLabel.textContent = 'VÀO XƯỞNG VR';
+      requestAnimationFrame(desktopLoop);
+    });
+
+    vrBtnLabel.textContent = 'THOÁT XƯỞNG VR';
+    session.requestAnimationFrame(xrLoop);
+  } catch (err) {
+    showToast('Không thể khởi động phiên WebXR: ' + err.message);
+  }
+};
+
+function pulseHaptics(gamepad, intensity, durationMs) {
+  if (!gamepad) return;
+  const act = (gamepad.hapticActuators && gamepad.hapticActuators[0]) ||
+              (gamepad.vibrationActuator);
+  if (act && typeof act.pulse === 'function') {
+    try { act.pulse(Math.min(1.0, intensity), durationMs); } catch (_) {}
+  }
+}
+
+let prevABtn = false, prevExitBtn = false, lastHapticTick = 0;
+const xrGripWorldMat = Mat4.create();
+const xrViewMat = Mat4.create();
+
+function applyDeadzone(v, dz = 0.15) {
+  const a = Math.abs(v);
+  if (a < dz) return 0;
+  return Math.sign(v) * ((a - dz) / (1.0 - dz));
+}
+
+function processXRControllers(frame, viewerPose, dt, nowMs) {
+  const session = state.xrSession;
+  const refSpace = state.xrRefSpace;
+  if (!session || !refSpace) return;
+
+  // Extract HMD head horizontal forward yaw direction for Left-Thumbstick locomotion
+  if (viewerPose && viewerPose.transform) {
+    const hm = viewerPose.transform.matrix;
+    const fx = -hm[8], fz = -hm[10];
+    const fl = Math.hypot(fx, fz);
+    if (fl > 0.001) {
+      state.vrHeadFwd[0] = fx / fl;
+      state.vrHeadFwd[1] = fz / fl;
+    }
+  }
+
+  let rightSrc = null, leftSrc = null;
+  for (const src of session.inputSources) {
+    if (src.handedness === 'right') rightSrc = src;
+    else if (src.handedness === 'left') leftSrc = src;
+  }
+
+  // ---- LEFT CONTROLLER: SMOOTH THUMBSTICK LOCOMOTION + 3D WRIST MENU ----
+  if (leftSrc) {
+    const gpL = leftSrc.gamepad;
+    if (gpL) {
+      // Read Quest Touch Left Thumbstick: axes[2]=X strafe, axes[3]=Y forward/back (0.15 deadzone)
+      const rawX = gpL.axes.length >= 4 ? gpL.axes[2] : (gpL.axes[0] || 0);
+      const rawY = gpL.axes.length >= 4 ? gpL.axes[3] : (gpL.axes[1] || 0);
+      const sx = applyDeadzone(rawX, 0.15);
+      const sy = applyDeadzone(rawY, 0.15);
+      if (sx !== 0 || sy !== 0) {
+        const fwdX = state.vrHeadFwd[0], fwdZ = state.vrHeadFwd[1];
+        const rightX = -fwdZ, rightZ = fwdX;
+        const speed = 1.45 * dt;
+        // Pushing stick UP (sy < 0) moves forward along HMD yaw; Left/Right strafes sideways
+        state.playerPos.x = Math.max(-2.75, Math.min(2.75, state.playerPos.x + (fwdX * (-sy) + rightX * sx) * speed));
+        state.playerPos.z = Math.max(-2.75, Math.min(2.75, state.playerPos.z + (fwdZ * (-sy) + rightZ * sx) * speed));
+      }
+      // Y button (index 5) exits VR cleanly
+      if (gpL.buttons[5] && gpL.buttons[5].pressed) {
+        if (!prevExitBtn) { prevExitBtn = true; session.end(); return; }
+      }
+    }
+
+    const gripPose = frame.getPose(leftSrc.gripSpace || leftSrc.targetRaySpace, refSpace);
+    if (gripPose) {
+      state.vrLeftMat.set(gripPose.transform.matrix);
+      // Apply player rig locomotion offset so 3D wrist menu moves seamlessly with user
+      state.vrLeftMat[12] += state.playerPos.x;
+      state.vrLeftMat[14] += state.playerPos.z;
+      state.vrLeftPos[0] = state.vrLeftMat[12];
+      state.vrLeftPos[1] = state.vrLeftMat[13];
+      state.vrLeftPos[2] = state.vrLeftMat[14];
+      if (!wristMenu.pinned) {
+        const offset = Mat4.create();
+        const rx = -0.55, ry = 0.25;
+        const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry);
+        offset[0] = cy;       offset[1] = 0;    offset[2] = -sy;
+        offset[4] = sx * sy;  offset[5] = cx;   offset[6] = sx * cy;
+        offset[8] = cx * sy;  offset[9] = -sx;  offset[10] = cx * cy;
+        offset[12] = 0.16;    offset[13] = 0.11; offset[14] = -0.05;
+        Mat4.multiply(wristMenu.modelMat, state.vrLeftMat, offset);
+      }
+    }
+  }
+
+  Mat4.fromYRotation(benchMat, state.benchYaw);
+  Mat4.invert(invBenchMat, benchMat);
+
+  // ---- RIGHT CONTROLLER: SCULPTING, HAPTICS, GRAB & MOVE CLUSTERS, UI POKE/RAY ----
+  state.vrLaserEnd = null;
+  if (rightSrc) {
+    const rayPose = frame.getPose(rightSrc.targetRaySpace, refSpace);
+    const gripPose = frame.getPose(rightSrc.gripSpace || rightSrc.targetRaySpace, refSpace);
+    const gp = rightSrc.gamepad;
+
+    if (rayPose) {
+      state.vrRightMat.set(rayPose.transform.matrix);
+      // Apply player rig locomotion offset so controller ray & cursor move seamlessly with user
+      state.vrRightMat[12] += state.playerPos.x;
+      state.vrRightMat[14] += state.playerPos.z;
+      const rm = state.vrRightMat;
+      const ro = [rm[12], rm[13], rm[14]];
+      const rd = [-rm[8], -rm[9], -rm[10]];
+      const tipWorld = [ro[0] + rd[0] * 0.085, ro[1] + rd[1] * 0.085, ro[2] + rd[2] * 0.085];
+      state.vrRightPos[0] = tipWorld[0];
+      state.vrRightPos[1] = tipWorld[1];
+      state.vrRightPos[2] = tipWorld[2];
+
+      const trigVal = gp && gp.buttons[0] ? gp.buttons[0].value : 0;
+      const trigPressed = trigVal > 0.22;
+      const gripPressed = gp && gp.buttons[1] ? gp.buttons[1].value > 0.55 : false;
+
+      // Right Thumbstick Y resizes brush smoothly
+      if (gp && gp.axes.length >= 4 && Math.abs(gp.axes[3]) > 0.25) {
+        actions.stepBrush(-gp.axes[3] * dt * 0.12);
+      }
+      // A button toggles gravity
+      const aPressed = gp && gp.buttons[4] ? gp.buttons[4].pressed : false;
+      if (aPressed && !prevABtn) actions.toggleGravity();
+      prevABtn = aPressed;
+      // B button exits VR
+      const bPressed = gp && gp.buttons[5] ? gp.buttons[5].pressed : false;
+      if (bPressed && !prevExitBtn) { prevExitBtn = true; session.end(); return; }
+      if (!bPressed) prevExitBtn = false;
+
+      // 1. Check 3D Spatial Menu Poke / Raycast FIRST
+      const uiRes = wristMenu.interact(ro, rd, tipWorld, trigPressed, nowMs);
+      if (uiRes.clicked) pulseHaptics(gp, 0.55, 28);
+      if (uiRes.hoveringPanel && uiRes.rayDist > 0) {
+        state.vrLaserEnd = [ro[0] + rd[0] * uiRes.rayDist, ro[1] + rd[1] * uiRes.rayDist, ro[2] + rd[2] * uiRes.rayDist];
+      }
+
+      // Transform controller tip into turntable-local coordinates
+      const localTip = [0, 0, 0];
+      Mat4.transformPoint(localTip, invBenchMat, tipWorld[0], tipWorld[1], tipWorld[2]);
+
+      state.prevCursorPos[0] = state.cursorPos[0];
+      state.prevCursorPos[1] = state.cursorPos[1];
+      state.prevCursorPos[2] = state.cursorPos[2];
+      state.cursorPos[0] = localTip[0];
+      state.cursorPos[1] = localTip[1];
+      state.cursorPos[2] = localTip[2];
+      state.cursorVisible = !uiRes.hoveringPanel;
+
+      // 2. Grip: Grab & Move ANY connected solid cluster (with Zero-G suspension!) OR turn pottery wheel
+      if (gripPressed && !uiRes.hoveringPanel) {
+        if (gripPose) {
+          xrGripWorldMat.set(gripPose.transform.matrix);
+          xrGripWorldMat[12] += state.playerPos.x;
+          xrGripWorldMat[14] += state.playerPos.z;
+        } else {
+          xrGripWorldMat.set(rm);
+        }
+        const localGripMat = Mat4.create();
+        Mat4.multiply(localGripMat, invBenchMat, xrGripWorldMat);
+        if (!state.vrGrabActive) {
+          state.vrGrabActive = true;
+          // Try grabbing cluster at cursor tip first; if pointing slightly away, also raycast forward!
+          let grabbedOk = engine.tryGrabCluster(localTip[0], localTip[1], localTip[2], localGripMat);
+          if (!grabbedOk) {
+            const localRo = [0, 0, 0], localRd = [0, 0, 0];
+            Mat4.transformPoint(localRo, invBenchMat, ro[0], ro[1], ro[2]);
+            Mat4.transformDir(localRd, invBenchMat, rd[0], rd[1], rd[2]);
+            const hit = engine.raycast(localRo, localRd, 0.65);
+            if (hit && hit.hitType === 1) {
+              grabbedOk = engine.tryGrabCluster(hit.pos[0], hit.pos[1], hit.pos[2], localGripMat);
+            }
+          }
+          if (grabbedOk) {
+            pulseHaptics(gp, 0.50, 36);
+          } else {
+            state.vrBenchTurnStart = { x: tipWorld[0], yaw: state.benchYaw };
+          }
+        } else {
+          if (engine.grabbed) {
+            engine.updateGrabbed(localGripMat);
+          } else if (state.vrBenchTurnStart) {
+            state.benchYaw = state.vrBenchTurnStart.yaw + (tipWorld[0] - state.vrBenchTurnStart.x) * 3.2;
+          }
+        }
+      } else if (state.vrGrabActive) {
+        state.vrGrabActive = false;
+        state.vrBenchTurnStart = null;
+        if (engine.grabbed) {
+          engine.releaseGrabbed(true);
+          pulseHaptics(gp, 0.35, 30);
+        }
+      }
+
+      // 3. Trigger Sculpt / Pour + Material-Tuned Haptics
+      if (trigPressed && !uiRes.hoveringPanel && !engine.grabbed) {
+        engine.sculptingActive = true;
+        const hits = engine.applyBrush(
+          state.cursorPos[0], state.cursorPos[1], state.cursorPos[2],
+          state.prevCursorPos[0], state.prevCursorPos[1], state.prevCursorPos[2],
+          state.brushRadius, state.mode, state.material, dt
+        );
+        if (hits > 0 && nowMs - lastHapticTick > 35) {
+          lastHapticTick = nowMs;
+          if (state.material === MAT_CLAY || state.material === MAT_CLAYG) {
+            pulseHaptics(gp, 0.22 + trigVal * 0.14, 34);
+          } else if (state.material === MAT_STONE) {
+            pulseHaptics(gp, 0.62 + Math.random() * 0.22, 18);
+          } else if (state.material === MAT_IRON) {
+            pulseHaptics(gp, 0.72, 22);
+          } else if (state.material === MAT_WATER) {
+            pulseHaptics(gp, 0.14 + Math.sin(nowMs * 0.04) * 0.06, 26);
+          }
+        }
+      } else {
+        engine.sculptingActive = false;
+      }
+    }
+  }
+}
+
+// ---- SHARED 3D SCENE RENDERER (STEREO VR & DESKTOP) ----
+const identityMat = Mat4.create();
+const benchScaleMat = Mat4.create();
+const wheelMat = Mat4.create();
+const tmpMat = Mat4.create();
+const tmpViewProj = Mat4.create();
+
+function renderSceneForView(proj, view, eyePos, timeSec, isVR) {
+  Mat4.multiply(tmpViewProj, proj, view);
+  Mat4.fromYRotation(benchMat, state.benchYaw);
+
+  // Workbench dynamically scales in XZ (0.8m / 1.2m / 1.6m) while remaining stationary
+  const bScale = state.benchSize / 1.20;
+  Mat4.identity(benchScaleMat);
+  benchScaleMat[0] = bScale;
+  benchScaleMat[10] = bScale;
+
+  // Circular rotating pottery turntable plate centered on top of workbench
+  const wScale = state.benchSize < 0.95 ? 0.86 : 1.0;
+  Mat4.fromYRotation(wheelMat, state.benchYaw);
+  wheelMat[0] *= wScale; wheelMat[2] *= wScale;
+  wheelMat[8] *= wScale; wheelMat[10] *= wScale;
+
+  // PASS 1: Opaque Studio Environment, Resizable Workbench & Rotating Turntable Plate
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+
+  gl.useProgram(progStudio);
+  gl.uniformMatrix4fv(locStudio.vp, false, tmpViewProj);
+  gl.uniform3fv(locStudio.cam, eyePos);
+  gl.uniform1f(locStudio.benchHalf, engine.benchHalf);
+  gl.uniform1f(locStudio.turnActive, (state.turntableOn && !state.freeze) ? 1.0 : 0.0);
+
+  // Static Workshop Room
+  gl.uniformMatrix4fv(locStudio.m, false, identityMat);
+  gl.bindVertexArray(studioMeshes.room.vao);
+  gl.drawArrays(gl.TRIANGLES, 0, studioMeshes.room.count);
+  // Resizable Stationary Workbench
+  gl.uniformMatrix4fv(locStudio.m, false, benchScaleMat);
+  gl.bindVertexArray(studioMeshes.bench.vao);
+  gl.drawArrays(gl.TRIANGLES, 0, studioMeshes.bench.count);
+  // Circular Rotating Pottery Wheel Turntable Plate
+  gl.uniformMatrix4fv(locStudio.m, false, wheelMat);
+  gl.bindVertexArray(studioMeshes.turntable.vao);
+  gl.drawArrays(gl.TRIANGLES, 0, studioMeshes.turntable.count);
+
+  // PASS 2: Opaque Multi-Material Sculpted Solid Chunks (Octree-culled!)
+  gl.useProgram(progSolid);
+  gl.uniformMatrix4fv(locSolid.vp, false, tmpViewProj);
+  gl.uniformMatrix4fv(locSolid.m, false, benchMat);
+  gl.uniform3fv(locSolid.cam, eyePos);
+
+  for (let t = 0; t < 8; t++) {
+    if (!engine.octTopSolid[t]) continue;
+    const tx = (t & 1) << 2, ty = ((t >> 1) & 1) << 2, tz = ((t >> 2) & 1) << 2;
+    for (let mz = 0; mz < 2; mz++) {
+      for (let my = 0; my < 2; my++) {
+        for (let mx = 0; mx < 2; mx++) {
+          const midIdx = ((tx >> 1) + mx) + (((ty >> 1) + my) << 2) + (((tz >> 1) + mz) << 4);
+          if (!engine.octMidSolid[midIdx]) continue;
+          const bx = tx + (mx << 1), by = ty + (my << 1), bz = tz + (mz << 1);
+          for (let dz = 0; dz < 2; dz++) {
+            for (let dy = 0; dy < 2; dy++) {
+              for (let dx = 0; dx < 2; dx++) {
+                const ci = (bx + dx) + ((by + dy) << 3) + ((bz + dz) << 6);
+                if (!engine.chunkHasSolid[ci]) continue;
+                const ch = engine.solidChunks[ci];
+                if (ch.count > 0) {
+                  gl.bindVertexArray(ch.vao);
+                  gl.drawArrays(gl.TRIANGLES, 0, ch.count);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Draw Grabbed Cluster if held
+  if (engine.grabbed && engine.grabbed.mesh.count > 0) {
+    Mat4.multiply(tmpMat, benchMat, engine.grabbed.currentMat);
+    gl.uniformMatrix4fv(locSolid.m, false, tmpMat);
+    gl.bindVertexArray(engine.grabbed.mesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, engine.grabbed.mesh.count);
+  }
+
+  // PASS 3: Translucent Flowing Water Chunks (Octree-culled!)
+  if (engine.activeWaterChunks > 0) {
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(progWater);
+    gl.uniformMatrix4fv(locWater.vp, false, tmpViewProj);
+    gl.uniformMatrix4fv(locWater.m, false, benchMat);
+    gl.uniform3fv(locWater.cam, eyePos);
+    gl.uniform1f(locWater.time, timeSec);
+
+    for (let t = 0; t < 8; t++) {
+      if (!engine.octTopWater[t]) continue;
+      const tx = (t & 1) << 2, ty = ((t >> 1) & 1) << 2, tz = ((t >> 2) & 1) << 2;
+      for (let mz = 0; mz < 2; mz++) {
+        for (let my = 0; my < 2; my++) {
+          for (let mx = 0; mx < 2; mx++) {
+            const midIdx = ((tx >> 1) + mx) + (((ty >> 1) + my) << 2) + (((tz >> 1) + mz) << 4);
+            if (!engine.octMidWater[midIdx]) continue;
+            const bx = tx + (mx << 1), by = ty + (my << 1), bz = tz + (mz << 1);
+            for (let dz = 0; dz < 2; dz++) {
+              for (let dy = 0; dy < 2; dy++) {
+                for (let dx = 0; dx < 2; dx++) {
+                  const ci = (bx + dx) + ((by + dy) << 3) + ((bz + dz) << 6);
+                  if (!engine.chunkHasWater[ci]) continue;
+                  const ch = engine.waterChunks[ci];
+                  if (ch.count > 0) {
+                    gl.bindVertexArray(ch.vao);
+                    gl.drawArrays(gl.TRIANGLES, 0, ch.count);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // PASS 4: 3D Spatial Wrist Menu (in VR) + Translucent Brush Cursor + Laser
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  if (isVR) {
+    gl.disable(gl.CULL_FACE);
+    gl.depthMask(true);
+    gl.useProgram(progUiQuad);
+    gl.uniformMatrix4fv(locUiQuad.vp, false, tmpViewProj);
+    gl.uniformMatrix4fv(locUiQuad.m, false, wristMenu.modelMat);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, wristMenu.tex);
+    gl.uniform1i(locUiQuad.tex, 0);
+    gl.bindVertexArray(wristMenu.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.enable(gl.CULL_FACE);
+  }
+
+  // Translucent 3D Sculpting Sphere Cursor
+  if (state.cursorVisible) {
+    gl.depthMask(false);
+    gl.useProgram(progCursor);
+    gl.uniformMatrix4fv(locCursor.vp, false, tmpViewProj);
+    gl.uniform3fv(locCursor.cam, eyePos);
+    const r = state.brushRadius;
+    const localCur = Mat4.create();
+    localCur[0] = r; localCur[5] = r; localCur[10] = r;
+    localCur[12] = state.cursorPos[0]; localCur[13] = state.cursorPos[1]; localCur[14] = state.cursorPos[2];
+    Mat4.multiply(tmpMat, benchMat, localCur);
+    gl.uniformMatrix4fv(locCursor.m, false, tmpMat);
+    const mc = MAT_COLORS[state.material] || [1, 1, 1, 0.6];
+    const modeTint = state.mode === MODE_CARVE ? [0.98, 0.36, 0.32, 0.72] :
+                     state.mode === MODE_SMOOTH ? [0.65, 0.92, 0.72, 0.65] : mc;
+    gl.uniform4fv(locCursor.col, modeTint);
+    gl.bindVertexArray(sphereMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, sphereMesh.count);
+  }
+
+  // VR Controller Handles & Spatial Menu Laser Ray
+  if (isVR) {
+    gl.useProgram(progCursor);
+    gl.uniformMatrix4fv(locCursor.vp, false, tmpViewProj);
+    gl.uniform3fv(locCursor.cam, eyePos);
+    const drawGripDot = (pos, col) => {
+      const m = Mat4.create();
+      m[0] = m[5] = m[10] = 0.022;
+      m[12] = pos[0]; m[13] = pos[1]; m[14] = pos[2];
+      gl.uniformMatrix4fv(locCursor.m, false, m);
+      gl.uniform4fv(locCursor.col, col);
+      gl.bindVertexArray(sphereMesh.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, sphereMesh.count);
+    };
+    drawGripDot(state.vrLeftPos, [0.85, 0.88, 0.95, 0.85]);
+
+    if (state.vrLaserEnd) {
+      const ro = [state.vrRightMat[12], state.vrRightMat[13], state.vrRightMat[14]];
+      const le = state.vrLaserEnd;
+      gl.bindBuffer(gl.ARRAY_BUFFER, laserVbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array([ro[0],ro[1],ro[2], 0,1,0, le[0],le[1],le[2], 0,1,0]));
+      gl.uniformMatrix4fv(locCursor.m, false, identityMat);
+      gl.uniform4fv(locCursor.col, [0.42, 0.88, 1.0, 0.95]);
+      gl.bindVertexArray(laserVao);
+      gl.drawArrays(gl.LINES, 0, 2);
+      drawGripDot(le, [1.0, 1.0, 1.0, 0.95]);
+    }
+  }
+
+  gl.depthMask(true);
+  gl.bindVertexArray(null);
+}
+
+// ---- SIMULATION STEP & FRAME LOOP ----
+let lastTimeMs = performance.now();
+let fluidAccum = 0;
+let fpsFrames = 0, fpsTimer = 0;
+const statFps = document.getElementById('statFps');
+const statChunks = document.getElementById('statChunks');
+const statWater = document.getElementById('statWater');
+
+function stepSimulation(dt, nowSec) {
+  // Pottery Wheel / Lathe Turntable continuous Y-axis spin
+  if (state.turntableOn && !state.freeze) {
+    const spinSpeed = state.turntableFast ? 2.65 : 1.15;
+    state.benchYaw = (state.benchYaw + spinSpeed * dt) % (Math.PI * 2);
+  }
+
+  // Desktop WASD smooth studio walk locomotion
+  if (!state.xrSession && (keysHeld.w || keysHeld.a || keysHeld.s || keysHeld.d)) {
+    const fwdX = -Math.sin(state.camYaw), fwdZ = -Math.cos(state.camYaw);
+    const rightX = Math.cos(state.camYaw), rightZ = -Math.sin(state.camYaw);
+    const moveFwd = (keysHeld.w ? 1 : 0) - (keysHeld.s ? 1 : 0);
+    const moveSide = (keysHeld.d ? 1 : 0) - (keysHeld.a ? 1 : 0);
+    const mLen = Math.hypot(moveFwd, moveSide) || 1;
+    const step = (1.65 * dt) / mLen;
+    state.camTarget[0] = Math.max(-2.5, Math.min(2.5, state.camTarget[0] + (fwdX * moveFwd + rightX * moveSide) * step));
+    state.camTarget[2] = Math.max(-2.5, Math.min(2.5, state.camTarget[2] + (fwdZ * moveFwd + rightZ * moveSide) * step));
+  }
+
+  // Desktop continuous sculpt / pour (re-project stationary cursor each frame while Turntable spins!)
+  if (!state.xrSession && mouseDownLeft && !mouseGrabbing) {
+    if (state.turntableOn && !state.freeze) {
+      updateDesktopCursor(curMouseX, curMouseY, false);
+    }
+    if (state.cursorVisible) {
+      engine.applyBrush(
+        state.cursorPos[0], state.cursorPos[1], state.cursorPos[2],
+        state.prevCursorPos[0], state.prevCursorPos[1], state.prevCursorPos[2],
+        state.brushRadius, state.mode, state.material, dt
+      );
+      state.prevCursorPos[0] = state.cursorPos[0];
+      state.prevCursorPos[1] = state.cursorPos[1];
+      state.prevCursorPos[2] = state.cursorPos[2];
+    }
+  }
+
+  // Solid adhesion & falling chunks
+  engine.stepSolidPhysics(dt);
+
+  // Fixed-timestep cellular fluid solver (35 Hz for smooth stability & Quest 3 budget)
+  fluidAccum = Math.min(0.08, fluidAccum + dt);
+  const FLUID_DT = 1 / 35;
+  while (fluidAccum >= FLUID_DT) {
+    engine.stepFluid(FLUID_DT);
+    fluidAccum -= FLUID_DT;
+  }
+
+  // Incremental dirty-chunk Marching Cubes re-mesh (budgeted for 72-90 FPS!)
+  engine.remeshDirtyChunks(state.xrSession ? 20 : 28, state.xrSession ? 20 : 28);
+
+  // Update procedural Web Audio foley
+  audio.update(dt, nowSec);
+
+  // Update FPS / Telemetry HUD
+  fpsFrames++;
+  fpsTimer += dt;
+  if (fpsTimer >= 0.4) {
+    const fps = Math.round(fpsFrames / fpsTimer);
+    statFps.textContent = fps;
+    statChunks.textContent = engine.activeSolidChunks + engine.activeWaterChunks;
+    statWater.textContent = engine.activeWaterCells;
+    fpsFrames = 0;
+    fpsTimer = 0;
+  }
+}
+
+function resizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+  const w = Math.floor(window.innerWidth * dpr);
+  const h = Math.floor(window.innerHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function desktopLoop(nowMs) {
+  if (state.xrSession) return;
+  const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastTimeMs) / 1000));
+  lastTimeMs = nowMs;
+
+  resizeCanvas();
+  stepSimulation(dt, nowMs / 1000);
+
+  updateDesktopCamera();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.76, 0.78, 0.80, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  renderSceneForView(projMat, viewMat, camPos, nowMs / 1000, false);
+
+  requestAnimationFrame(desktopLoop);
+}
+
+function xrLoop(nowMs, frame) {
+  const session = frame.session;
+  session.requestAnimationFrame(xrLoop);
+
+  const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastTimeMs) / 1000));
+  lastTimeMs = nowMs;
+
+  const pose = frame.getViewerPose(state.xrRefSpace);
+  processXRControllers(frame, pose, dt, nowMs);
+  stepSimulation(dt, nowMs / 1000);
+
+  if (!pose) return;
+
+  const layer = session.renderState.baseLayer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+  gl.clearColor(0.76, 0.78, 0.80, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  const px = state.playerPos.x, pz = state.playerPos.z;
+  for (const view of pose.views) {
+    const vp = layer.getViewport(view);
+    gl.viewport(vp.x, vp.y, vp.width, vp.height);
+    const pos = view.transform.position;
+    // Apply smooth player rig locomotion offset to eye view matrix: V' = V * Translate(-px, 0, -pz)
+    xrViewMat.set(view.transform.inverse.matrix);
+    xrViewMat[12] -= xrViewMat[0] * px + xrViewMat[8] * pz;
+    xrViewMat[13] -= xrViewMat[1] * px + xrViewMat[9] * pz;
+    xrViewMat[14] -= xrViewMat[2] * px + xrViewMat[10] * pz;
+    renderSceneForView(
+      view.projectionMatrix,
+      xrViewMat,
+      [pos.x + px, pos.y, pos.z + pz],
+      nowMs / 1000,
+      true
+    );
+  }
+}
+
+requestAnimationFrame(desktopLoop);
+})();
+</script>
+</body>
+</html>
